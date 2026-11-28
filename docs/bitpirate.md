@@ -142,6 +142,9 @@ firmware behaves as before, and the RGB LED keeps working the same.
   header shows as `G` and its number (`G6`). It follows the pins actually
   configured. Modes with more pins than fit
   alternate pages every 3 s. Frequency and baud are not shown.
+- In LED mode, the three wires of a WS2812 / NeoPixel strip, the only kind
+  this build drives: `LED   DATA IO7` and `GND   5V`. The clock pin (IO6) is
+  left off; a 3-wire strip has no clock wire, so IO6 stays unconnected.
 
 **Wiring.** All four wires go to the DevKit's left header row:
 
