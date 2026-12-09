@@ -243,6 +243,92 @@ python3 -m esptool --chip esp32s3 --port /dev/cu.usbmodem… --baud 115200 \
 Leave `--baud` at the bridge's baud. esptool cannot change it through the
 bridge.
 
+### Status OLED (optional, local patch, replaces the LCD)
+
+A 2.42" 128x64 OLED (SSD1309, sold as "2.42OLED-IIC") can stand in for the
+16x2 LCD. It is a glanceable status screen: nothing to press, it just follows
+the board. Patch: `firmware/bitpirate-1.8-oled.patch`. It replaces the LCD in
+the firmware, so fit one or the other. To go back to the LCD, build without
+this patch. Without an OLED fitted, the firmware behaves as before. The
+screen is drawn in the background, so mode changes are not slowed down by
+it. Every 5 s it re-starts and redraws the display, so an OLED plugged in
+after start-up, or unplugged and plugged back in, lights up within 5 s
+without a reset.
+
+**What it shows** (8 lines of 21 characters)
+
+- At start-up, `Bit Pirate` and the version for about 2 s.
+- In HiZ, or any mode without pins, `Bit Pirate`, then `USB` or `WiFi` and
+  the IP.
+- In a mode with pins, one line per wire in use: loom label, wire colour,
+  signal, then the ground and supply wires. For I2C:
+
+  ```
+  I2C
+  IO0 orange SDA
+  IO1 yellow SCL
+  GND black
+  VIO red
+  ```
+
+  The colours are the Bus Pirate 6 loom's, the same as the app's wiring view
+  (a busPirate test fails if they ever differ). A GPIO not on the Dock's
+  header shows as `G6` with no colour. Modes with more than five pins
+  alternate pages every 3 s, with `1/2` and `2/2` after the mode name.
+- In LED mode, the 3-wire strip: `IO7 white DATA`, `GND black`, and
+  `5V  DevKit 5V pin`. No clock wire.
+
+The screen only *describes* the loom wiring for your target. The OLED itself
+never uses a loom wire.
+
+**Wiring.** Use either of the board's two 4-pin headers. They carry the same
+GND / VDD / SCL / SDA (neither is a UART). All four wires go to the
+DevKit's own header:
+
+| OLED | DevKit pin |
+|---|---|
+| GND | G |
+| VDD | **3V3** (not 5V, not VIO) |
+| SCL | GPIO 9 |
+| SDA | GPIO 8 |
+
+**Check GND and VDD by the printed labels before powering up.** Reversed,
+the 3V3 rail shorts through the OLED (the DevKit's power LED goes out) and
+kills the module's input regulator U6. That happened on 2026-12-09: unplug at
+once. With U6 lifted the short was gone, so the module can be repaired.
+
+Powered from 3V3, any pull-ups on the OLED board pull to 3.3 V, so nothing
+needs removing. The firmware also uses the ESP32's own pull-ups and runs the
+I2C at about 25 kHz.
+
+**Board jumpers.** The address pad marked `0X78` (I2C address 0x3C) is
+fitted from the factory, and the firmware also tries `0X7A` (0x3D). The note
+on the back, "如需ACK应答，请短接D2", means "for an ACK reply, short D2".
+D1 and D2 must be bridged (on the owner's board they already carry 0 Ω
+links). Without that the display never answers, and the firmware treats it
+as absent.
+
+**Installing.** Apply it last, after the bridge-raw patch:
+
+```sh
+git apply /path/to/busPirate/firmware/bitpirate-1.8-mode-led.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-dock-pins.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-webui-start.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-lcd.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-bridge-raw.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-oled.patch
+pio run -e s3-devkit-n16-r8
+```
+
+Flash the app only, as for the LCD. If the picture is upside down, swap
+`0xA1`/`0xC8` for `0xA0`/`0xC0` in `Ssd1309.cpp`'s init list.
+
+Verified on hardware 2026-12-09 (DevKit in the Dock, second module): boot
+with and without the OLED, I2C / SPI / UART screens match the app's wiring
+view, text the right way up, mode changes stay quick with the OLED
+unplugged, and the display recovers after a replug and after being plugged
+in late. 1-Wire and LED screens are covered by the native tests only.
+
 ## How it differs from a Bus Pirate
 
 | | Bus Pirate v3 / v4 | ESP32 Bit Pirate |

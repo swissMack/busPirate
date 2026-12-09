@@ -1,0 +1,1739 @@
+diff --git a/platformio.ini b/platformio.ini
+index 2cd5b74f..ea301e3f 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -455,9 +455,9 @@ build_flags =
+   ; --- Pin in use ---
+   -DPROTECTED_PINS="\"3, 8, 9, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 45, 46, 48\""
+ 
+-  ; --- 16x2 status LCD (bit-banged I2C backpack on the dock) ---
+-  -DLCD_SDA_PIN=8
+-  -DLCD_SCL_PIN=9
++  ; --- 2.42" SSD1309 status OLED (bit-banged I2C, VDD on 3V3) ---
++  -DOLED_SDA_PIN=8
++  -DOLED_SCL_PIN=9
+ 
+   ; --- Builtin LED ---
+   -DLED_PIN=48
+@@ -542,9 +542,9 @@ build_flags =
+   ; --- Pin in use ---
+   -DPROTECTED_PINS="\"3, 8, 9, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 45, 46, 48\""
+ 
+-  ; --- 16x2 status LCD (bit-banged I2C backpack on the dock) ---
+-  -DLCD_SDA_PIN=8
+-  -DLCD_SCL_PIN=9
++  ; --- 2.42" SSD1309 status OLED (bit-banged I2C, VDD on 3V3) ---
++  -DOLED_SDA_PIN=8
++  -DOLED_SCL_PIN=9
+ 
+   ; --- Builtin LED ---
+   -DLED_PIN=48
+diff --git a/src/Boards/Common/Views/Font5x7.h b/src/Boards/Common/Views/Font5x7.h
+new file mode 100644
+index 00000000..73c0b0bc
+--- /dev/null
++++ b/src/Boards/Common/Views/Font5x7.h
+@@ -0,0 +1,40 @@
++#pragma once
++
++#include <stdint.h>
++
++// Classic 5x7 glyphs for ASCII 0x20..0x7E. One byte per column, left to
++// right; bit 0 is the top pixel.
++static const uint8_t FONT5X7[95][5] = {
++    {0x00,0x00,0x00,0x00,0x00}, {0x00,0x00,0x5F,0x00,0x00}, {0x00,0x07,0x00,0x07,0x00}, // space ! "
++    {0x14,0x7F,0x14,0x7F,0x14}, {0x24,0x2A,0x7F,0x2A,0x12}, {0x23,0x13,0x08,0x64,0x62}, // # $ %
++    {0x36,0x49,0x56,0x20,0x50}, {0x00,0x05,0x03,0x00,0x00}, {0x00,0x1C,0x22,0x41,0x00}, // & ' (
++    {0x00,0x41,0x22,0x1C,0x00}, {0x08,0x2A,0x1C,0x2A,0x08}, {0x08,0x08,0x3E,0x08,0x08}, // ) * +
++    {0x00,0x50,0x30,0x00,0x00}, {0x08,0x08,0x08,0x08,0x08}, {0x00,0x60,0x60,0x00,0x00}, // , - .
++    {0x20,0x10,0x08,0x04,0x02}, {0x3E,0x51,0x49,0x45,0x3E}, {0x00,0x42,0x7F,0x40,0x00}, // / 0 1
++    {0x42,0x61,0x51,0x49,0x46}, {0x21,0x41,0x45,0x4B,0x31}, {0x18,0x14,0x12,0x7F,0x10}, // 2 3 4
++    {0x27,0x45,0x45,0x45,0x39}, {0x3C,0x4A,0x49,0x49,0x30}, {0x01,0x71,0x09,0x05,0x03}, // 5 6 7
++    {0x36,0x49,0x49,0x49,0x36}, {0x06,0x49,0x49,0x29,0x1E}, {0x00,0x36,0x36,0x00,0x00}, // 8 9 :
++    {0x00,0x56,0x36,0x00,0x00}, {0x08,0x14,0x22,0x41,0x00}, {0x14,0x14,0x14,0x14,0x14}, // ; < =
++    {0x00,0x41,0x22,0x14,0x08}, {0x02,0x01,0x51,0x09,0x06}, {0x32,0x49,0x79,0x41,0x3E}, // > ? @
++    {0x7E,0x11,0x11,0x11,0x7E}, {0x7F,0x49,0x49,0x49,0x36}, {0x3E,0x41,0x41,0x41,0x22}, // A B C
++    {0x7F,0x41,0x41,0x22,0x1C}, {0x7F,0x49,0x49,0x49,0x41}, {0x7F,0x09,0x09,0x09,0x01}, // D E F
++    {0x3E,0x41,0x49,0x49,0x7A}, {0x7F,0x08,0x08,0x08,0x7F}, {0x00,0x41,0x7F,0x41,0x00}, // G H I
++    {0x20,0x40,0x41,0x3F,0x01}, {0x7F,0x08,0x14,0x22,0x41}, {0x7F,0x40,0x40,0x40,0x40}, // J K L
++    {0x7F,0x02,0x0C,0x02,0x7F}, {0x7F,0x04,0x08,0x10,0x7F}, {0x3E,0x41,0x41,0x41,0x3E}, // M N O
++    {0x7F,0x09,0x09,0x09,0x06}, {0x3E,0x41,0x51,0x21,0x5E}, {0x7F,0x09,0x19,0x29,0x46}, // P Q R
++    {0x46,0x49,0x49,0x49,0x31}, {0x01,0x01,0x7F,0x01,0x01}, {0x3F,0x40,0x40,0x40,0x3F}, // S T U
++    {0x1F,0x20,0x40,0x20,0x1F}, {0x3F,0x40,0x38,0x40,0x3F}, {0x63,0x14,0x08,0x14,0x63}, // V W X
++    {0x07,0x08,0x70,0x08,0x07}, {0x61,0x51,0x49,0x45,0x43}, {0x00,0x7F,0x41,0x41,0x00}, // Y Z [
++    {0x02,0x04,0x08,0x10,0x20}, {0x00,0x41,0x41,0x7F,0x00}, {0x04,0x02,0x01,0x02,0x04}, // \ ] ^
++    {0x40,0x40,0x40,0x40,0x40}, {0x00,0x01,0x02,0x04,0x00}, {0x20,0x54,0x54,0x54,0x78}, // _ ` a
++    {0x7F,0x48,0x44,0x44,0x38}, {0x38,0x44,0x44,0x44,0x20}, {0x38,0x44,0x44,0x48,0x7F}, // b c d
++    {0x38,0x54,0x54,0x54,0x18}, {0x08,0x7E,0x09,0x01,0x02}, {0x0C,0x52,0x52,0x52,0x3E}, // e f g
++    {0x7F,0x08,0x04,0x04,0x78}, {0x00,0x44,0x7D,0x40,0x00}, {0x20,0x40,0x44,0x3D,0x00}, // h i j
++    {0x7F,0x10,0x28,0x44,0x00}, {0x00,0x41,0x7F,0x40,0x00}, {0x7C,0x04,0x18,0x04,0x78}, // k l m
++    {0x7C,0x08,0x04,0x04,0x78}, {0x38,0x44,0x44,0x44,0x38}, {0x7C,0x14,0x14,0x14,0x08}, // n o p
++    {0x08,0x14,0x14,0x18,0x7C}, {0x7C,0x08,0x04,0x04,0x08}, {0x48,0x54,0x54,0x54,0x20}, // q r s
++    {0x04,0x3F,0x44,0x40,0x20}, {0x3C,0x40,0x40,0x20,0x7C}, {0x1C,0x20,0x40,0x20,0x1C}, // t u v
++    {0x3C,0x40,0x30,0x40,0x3C}, {0x44,0x28,0x10,0x28,0x44}, {0x0C,0x50,0x50,0x50,0x3C}, // w x y
++    {0x44,0x64,0x54,0x4C,0x44}, {0x00,0x08,0x36,0x41,0x00}, {0x00,0x00,0x7F,0x00,0x00}, // z { |
++    {0x00,0x41,0x36,0x08,0x00}, {0x08,0x04,0x08,0x10,0x08},                             // } ~
++};
+diff --git a/src/Boards/Common/Views/II2cBus.h b/src/Boards/Common/Views/II2cBus.h
+new file mode 100644
+index 00000000..537da66c
+--- /dev/null
++++ b/src/Boards/Common/Views/II2cBus.h
+@@ -0,0 +1,14 @@
++#pragma once
++
++#include <stddef.h>
++#include <stdint.h>
++
++// The few I2C operations a status display needs. SoftI2c implements it on
++// hardware; tests use a fake.
++class II2cBus {
++public:
++    virtual ~II2cBus() = default;
++    virtual bool probe(uint8_t addr7) = 0;                                  // true = ACK
++    virtual bool write(uint8_t addr7, const uint8_t* data, size_t len) = 0; // true = all ACKed
++    virtual void recover() = 0;                                             // free a stuck bus
++};
+diff --git a/src/Boards/Common/Views/Lcd1602.cpp b/src/Boards/Common/Views/Lcd1602.cpp
+index d9606e3c..c6f85db0 100644
+--- a/src/Boards/Common/Views/Lcd1602.cpp
++++ b/src/Boards/Common/Views/Lcd1602.cpp
+@@ -6,82 +6,6 @@ namespace {
+ constexpr uint8_t RS = 0x01;
+ constexpr uint8_t EN = 0x04;
+ constexpr uint8_t BACKLIGHT = 0x08;
+-// Half an I2C clock period. 20 us (~25 kHz) gives the ESP32's own ~45 kOhm
+-// pull-ups time to raise the lines; no external pull-ups are needed.
+-constexpr uint8_t HALF_US = 20;
+-}
+-
+-void Lcd1602::sdaHigh() { pinMode(sda, INPUT_PULLUP); }
+-void Lcd1602::sdaLow() { digitalWrite(sda, LOW); pinMode(sda, OUTPUT); }
+-void Lcd1602::sclHigh() { pinMode(scl, INPUT_PULLUP); }
+-void Lcd1602::sclLow() { digitalWrite(scl, LOW); pinMode(scl, OUTPUT); }
+-
+-void Lcd1602::busFree() {
+-    sdaHigh();
+-    sclHigh();
+-}
+-
+-bool Lcd1602::start() {
+-    sdaHigh();
+-    sclHigh();
+-    delayMicroseconds(HALF_US);
+-    sdaLow();
+-    delayMicroseconds(HALF_US);
+-    sclLow();
+-    return true;
+-}
+-
+-void Lcd1602::stop() {
+-    sdaLow();
+-    delayMicroseconds(HALF_US);
+-    sclHigh();
+-    delayMicroseconds(HALF_US);
+-    sdaHigh();
+-    delayMicroseconds(HALF_US);
+-}
+-
+-bool Lcd1602::writeByteBus(uint8_t value) {
+-    for (uint8_t i = 0; i < 8; i++) {
+-        if (value & 0x80) sdaHigh(); else sdaLow();
+-        value <<= 1;
+-        delayMicroseconds(HALF_US);
+-        sclHigh();
+-        delayMicroseconds(HALF_US);
+-        sclLow();
+-    }
+-    sdaHigh();                       // release for the ACK bit
+-    delayMicroseconds(HALF_US);
+-    sclHigh();
+-    delayMicroseconds(HALF_US);
+-    bool ack = digitalRead(sda) == LOW;
+-    sclLow();
+-    return ack;
+-}
+-
+-uint8_t Lcd1602::readByteBus(bool ack) {
+-    uint8_t value = 0;
+-    sdaHigh();
+-    for (uint8_t i = 0; i < 8; i++) {
+-        delayMicroseconds(HALF_US);
+-        sclHigh();
+-        delayMicroseconds(HALF_US);
+-        value = (value << 1) | (digitalRead(sda) ? 1 : 0);
+-        sclLow();
+-    }
+-    if (ack) sdaLow(); else sdaHigh();
+-    delayMicroseconds(HALF_US);
+-    sclHigh();
+-    delayMicroseconds(HALF_US);
+-    sclLow();
+-    sdaHigh();
+-    return value;
+-}
+-
+-bool Lcd1602::probe(uint8_t a) {
+-    start();
+-    bool ack = writeByteBus(a << 1);
+-    stop();
+-    return ack;
+ }
+ 
+ // A port write sets all eight PCF8574 outputs at once, so repeating it is
+@@ -89,22 +13,14 @@ bool Lcd1602::probe(uint8_t a) {
+ // 3.3 V-into-5 V bus with only internal pull-ups, one miss in many is normal.
+ bool Lcd1602::sendPort(uint8_t value) {
+     for (uint8_t attempt = 0; attempt < 3; attempt++) {
+-        start();
+-        bool ok = writeByteBus(addr << 1);
+-        ok = ok && writeByteBus(value);
+-        stop();
+-        if (ok) return true;
+-        recoverBus();
++        if (bus.write(addr, &value, 1)) return true;
++        bus.recover();
+     }
+     return false;
+ }
+ 
+ bool Lcd1602::readPort(uint8_t& value) {
+-    start();
+-    bool ok = writeByteBus((addr << 1) | 1);
+-    if (ok) value = readByteBus(false);
+-    stop();
+-    return ok;
++    return bus.read(addr, &value, 1);
+ }
+ 
+ // Latches one nibble already placed on P4..P7 (plus RS/backlight bits).
+@@ -145,37 +61,16 @@ bool Lcd1602::initLcd() {
+     return ok;
+ }
+ 
+-// True if both lines idle high once released. The released lines use the
+-// ESP32's internal pull-ups, so external ones are optional; an empty header
+-// also reads high, and the address probe plus the port read-back in begin()
+-// are what prove an LCD is there.
+-bool Lcd1602::busHasPullups() {
+-    busFree();
+-    delayMicroseconds(100);
+-    return digitalRead(sda) && digitalRead(scl);
+-}
+-
+-// Frees a slave that holds SDA low: up to 9 SCL clocks, then a STOP.
+-void Lcd1602::recoverBus() {
+-    busFree();
+-    delayMicroseconds(HALF_US);
+-    for (uint8_t i = 0; i < 9 && digitalRead(sda) == LOW; i++) {
+-        sclLow();
+-        delayMicroseconds(HALF_US);
+-        sclHigh();
+-        delayMicroseconds(HALF_US);
+-    }
+-    stop();
+-}
+-
+ bool Lcd1602::begin(uint8_t sdaPin, uint8_t sclPin) {
+-    sda = sdaPin;
+-    scl = sclPin;
+     found = false;
+-    recoverBus();
+-    if (!busHasPullups()) return false;   // nothing attached, or no pull-ups
++    bus.begin(sdaPin, sclPin);
++    bus.recover();
++    // The released lines use the ESP32's internal pull-ups, so external ones
++    // are optional; the address probe plus the port read-back below are what
++    // prove an LCD is there.
++    if (!bus.busHasPullups()) return false;   // nothing attached, or no pull-ups
+     for (uint8_t a : {uint8_t(0x27), uint8_t(0x3F)}) {
+-        if (!probe(a)) continue;
++        if (!bus.probe(a)) continue;
+         addr = a;
+         // ACK alone is not proof: a port write must read back (P3 masked).
+         uint8_t back = 0;
+diff --git a/src/Boards/Common/Views/Lcd1602.h b/src/Boards/Common/Views/Lcd1602.h
+index d1a9752d..7271cbe7 100644
+--- a/src/Boards/Common/Views/Lcd1602.h
++++ b/src/Boards/Common/Views/Lcd1602.h
+@@ -2,14 +2,11 @@
+ 
+ #include <stdint.h>
+ 
++#include "Boards/Common/Views/SoftI2c.h"
+ #include "Transformers/LcdScreenTransformer.h"
+ 
+-// 16x2 HD44780 LCD behind an FC-113 PCF8574 I2C backpack, driven by bit-banged
+-// I2C on two plain GPIOs. It deliberately avoids Wire/Wire1: both hardware I2C
+-// controllers belong to the I2C mode and the sensors.
+-//
+-// Open drain is emulated: high = pin as INPUT (external 3V3 pull-ups),
+-// low = OUTPUT driving LOW. About 5 us per half period (under 100 kHz).
++// 16x2 HD44780 LCD behind an FC-113 PCF8574 I2C backpack, driven over
++// SoftI2c (bit-banged I2C on two plain GPIOs).
+ //
+ // PCF8574 bits (FC-113): P0 RS, P1 RW (always 0), P2 E, P3 backlight (always
+ // on), P4..P7 D4..D7.
+@@ -26,18 +23,6 @@ public:
+     uint8_t address() const;
+ 
+ private:
+-    void busFree();
+-    bool busHasPullups();
+-    void recoverBus();
+-    void sdaHigh();
+-    void sdaLow();
+-    void sclHigh();
+-    void sclLow();
+-    bool start();
+-    void stop();
+-    bool writeByteBus(uint8_t value);   // true = ACK
+-    uint8_t readByteBus(bool ack);
+-    bool probe(uint8_t addr);
+     bool sendPort(uint8_t value);
+     bool readPort(uint8_t& value);
+     bool pulse(uint8_t nibbleBits);
+@@ -45,8 +30,7 @@ private:
+     bool sendByte(uint8_t value, bool rs);
+     bool initLcd();
+ 
+-    uint8_t sda = 0;
+-    uint8_t scl = 0;
++    SoftI2c bus;
+     uint8_t addr = 0;
+     bool found = false;
+ };
+diff --git a/src/Boards/Common/Views/OledFrame.cpp b/src/Boards/Common/Views/OledFrame.cpp
+new file mode 100644
+index 00000000..15f3b631
+--- /dev/null
++++ b/src/Boards/Common/Views/OledFrame.cpp
+@@ -0,0 +1,13 @@
++#include "OledFrame.h"
++
++#include "Boards/Common/Views/Font5x7.h"
++
++std::array<uint8_t, 128> OledFrame::renderRow(const std::string& text) {
++    std::array<uint8_t, 128> out{};
++    for (size_t cell = 0; cell < kColumns && cell < text.size(); cell++) {
++        uint8_t c = static_cast<uint8_t>(text[cell]);
++        if (c < 0x20 || c > 0x7E) c = '?';
++        for (size_t col = 0; col < 5; col++) out[cell * 6 + col] = FONT5X7[c - 0x20][col];
++    }
++    return out;
++}
+diff --git a/src/Boards/Common/Views/OledFrame.h b/src/Boards/Common/Views/OledFrame.h
+new file mode 100644
+index 00000000..96489608
+--- /dev/null
++++ b/src/Boards/Common/Views/OledFrame.h
+@@ -0,0 +1,15 @@
++#pragma once
++
++#include <array>
++#include <stdint.h>
++#include <string>
++
++// Pure text-to-pixels for one 8-pixel-high row of the 128x64 OLED.
++class OledFrame {
++public:
++    static constexpr size_t kColumns = 21;   // 21 cells x 6 px = 126 px
++    // 128 column bytes (bit 0 = top): each cell is a 5x7 glyph plus a blank
++    // column; text past 21 characters is cut; columns 126 and 127 stay blank.
++    // Bytes outside 0x20..0x7E draw as '?'.
++    static std::array<uint8_t, 128> renderRow(const std::string& text);
++};
+diff --git a/src/Boards/Common/Views/OledView.cpp b/src/Boards/Common/Views/OledView.cpp
+new file mode 100644
+index 00000000..112cac76
+--- /dev/null
++++ b/src/Boards/Common/Views/OledView.cpp
+@@ -0,0 +1,129 @@
++#include "OledView.h"
++
++#include <Arduino.h>
++
++#include "States/GlobalState.h"
++
++namespace {
++constexpr uint32_t PAGE_MS = 3000;
++constexpr uint32_t SPLASH_MS = 2000;
++constexpr uint32_t REFRESH_MS = 5000;
++constexpr uint32_t TASK_STACK = 3072;
++
++// Holds the mutex for the lifetime of the scope.
++class Lock {
++public:
++    explicit Lock(SemaphoreHandle_t m) : m(m) { xSemaphoreTake(m, portMAX_DELAY); }
++    ~Lock() { xSemaphoreGive(m); }
++private:
++    SemaphoreHandle_t m;
++};
++}
++
++OledView::OledView(uint8_t sda, uint8_t scl) : sda(sda), scl(scl) {}
++
++void OledView::initialize() {
++    // Called twice at boot (board init, then the dispatcher): once is enough,
++    // so the splash is shown a single time and the second call costs nothing.
++    if (initialized) return;
++    initialized = true;
++
++    bus.begin(sda, scl);
++    bus.recover();
++    bool found = oled.begin();
++
++    // The task runs even with no display found: the periodic refresh picks
++    // up one plugged in later.
++    mutex = xSemaphoreCreateMutex();
++    timer = xTimerCreate("oledpage", pdMS_TO_TICKS(PAGE_MS), pdTRUE, this, onPageTimer);
++    if (mutex == nullptr || timer == nullptr) return;
++    wanted = OledScreenTransformer::splash(GlobalState::getInstance().getVersion());
++    if (xTaskCreate(drawTask, "oleddraw", TASK_STACK, this, tskIDLE_PRIORITY + 1, &task) != pdPASS) return;
++    ready = true;
++
++    xTaskNotifyGive(task);
++    if (found) vTaskDelay(pdMS_TO_TICKS(SPLASH_MS));   // no display: do not hold up the boot
++}
++
++void OledView::showScreen(const OledScreen& screen) {
++    wanted = screen;
++    xTaskNotifyGive(task);
++}
++
++void OledView::drawTask(void* self) {
++    static_cast<OledView*>(self)->drawLoop();
++}
++
++void OledView::drawLoop() {
++    for (;;) {
++        // A new screen: send the rows that changed. Every 5 s with nothing
++        // new: re-init and redraw everything, which brings back a display
++        // that was plugged in late, replugged or browned out.
++        bool posted = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(REFRESH_MS)) > 0;
++        OledScreen next;
++        {
++            Lock lock(mutex);
++            next = wanted;
++        }
++        if (posted) {
++            oled.writeRows(next);
++        } else {
++            oled.refresh(next);
++        }
++    }
++}
++
++void OledView::stopPaging() {
++    xTimerStop(timer, 0);
++    pages.clear();
++    pageIndex = 0;
++}
++
++void OledView::welcome(TerminalTypeEnum& terminalType, std::string& terminalInfos) {
++    if (!ready) return;
++    Lock lock(mutex);
++    stopPaging();
++    showScreen(OledScreenTransformer::connection(terminalType, terminalInfos));
++}
++
++void OledView::show(PinoutConfig& config) {
++    if (!ready) return;
++    std::vector<OledScreen> next = OledScreenTransformer::pinPages(config);
++
++    Lock lock(mutex);
++    stopPaging();
++    if (next.empty()) {
++        GlobalState& state = GlobalState::getInstance();
++        showScreen(OledScreenTransformer::connection(state.getTerminalMode(), state.getTerminalIp()));
++        return;
++    }
++    pages = std::move(next);
++    showScreen(pages[0]);
++    if (pages.size() > 1) {
++        xTimerStart(timer, 0);
++    }
++}
++
++void OledView::adapterMode(const std::string& adapterName, const std::string&,
++                           const std::vector<std::string>&) {
++    if (!ready) return;
++    Lock lock(mutex);
++    stopPaging();
++    showScreen(OledScreenTransformer::adapter(adapterName));
++}
++
++void OledView::clear() {}
++
++void OledView::onPageTimer(TimerHandle_t t) {
++    static_cast<OledView*>(pvTimerGetTimerID(t))->advancePage();
++}
++
++void OledView::advancePage() {
++    // Short wait: if a mode change holds the lock, it is about to stop us anyway.
++    if (xSemaphoreTake(mutex, pdMS_TO_TICKS(100)) != pdTRUE) return;
++    if (pages.size() > 1) {
++        pageIndex = (pageIndex + 1) % pages.size();
++        showScreen(pages[pageIndex]);
++    }
++    xSemaphoreGive(mutex);
++}
+diff --git a/src/Boards/Common/Views/OledView.h b/src/Boards/Common/Views/OledView.h
+new file mode 100644
+index 00000000..65640626
+--- /dev/null
++++ b/src/Boards/Common/Views/OledView.h
+@@ -0,0 +1,60 @@
++#pragma once
++
++#include <vector>
++
++#include "Boards/Common/Views/NoScreenDeviceView.h"
++#include "Boards/Common/Views/SoftI2c.h"
++#include "Boards/Common/Views/Ssd1309.h"
++#include "Transformers/OledScreenTransformer.h"
++
++#include <freertos/FreeRTOS.h>
++#include <freertos/semphr.h>
++#include <freertos/task.h>
++#include <freertos/timers.h>
++
++// Status OLED (2.42" SSD1309, 128x64): shows the boot splash, the connection
++// (Wi-Fi IP or USB), the current mode's loom wiring (one row per wire, with
++// its colour; paged every 3 s only when it does not fit), or the adapter
++// name. With no display attached the firmware behaves as without it: callers
++// only post screens, and the task's probe every 5 s is a NACK on GPIO 8/9.
++//
++// Drawing runs in its own low-priority task: a full screen takes about half a
++// second of bit-banged I2C, and show() is called on the command path and
++// inside sampling loops, so callers only post the wanted screen and return.
++// The task always draws the latest posted screen, and every 5 s it re-inits
++// the display and redraws everything, so a display plugged in after boot,
++// replugged or browned out comes back by itself within 5 s. Only the task touches the Ssd1309 after
++// initialize(); the mutex guards the page state and the wanted screen.
++class OledView : public NoScreenDeviceView {
++public:
++    OledView(uint8_t sda, uint8_t scl);
++
++    void initialize() override;
++    void welcome(TerminalTypeEnum& terminalType, std::string& terminalInfos) override;
++    void show(PinoutConfig& config) override;
++    void adapterMode(const std::string& adapterName, const std::string& description,
++                     const std::vector<std::string>& details) override;
++    // Deliberately a no-op: keep the last screen.
++    void clear() override;
++
++private:
++    static void onPageTimer(TimerHandle_t timer);
++    static void drawTask(void* self);
++    void drawLoop();
++    void advancePage();
++    void showScreen(const OledScreen& screen);  // caller holds the mutex; posts it to the task
++    void stopPaging();                          // caller holds the mutex
++
++    uint8_t sda;
++    uint8_t scl;
++    SoftI2c bus;
++    Ssd1309 oled{bus};
++    bool initialized = false;   // initialize() ran once (splash shown once)
++    bool ready = false;         // display found
++    SemaphoreHandle_t mutex = nullptr;
++    TimerHandle_t timer = nullptr;
++    TaskHandle_t task = nullptr;
++    OledScreen wanted;
++    std::vector<OledScreen> pages;
++    size_t pageIndex = 0;
++};
+diff --git a/src/Boards/Common/Views/SoftI2c.cpp b/src/Boards/Common/Views/SoftI2c.cpp
+new file mode 100644
+index 00000000..dab143f6
+--- /dev/null
++++ b/src/Boards/Common/Views/SoftI2c.cpp
+@@ -0,0 +1,125 @@
++#include "SoftI2c.h"
++
++#include <Arduino.h>
++
++namespace {
++// Half an I2C clock period. 20 us (~25 kHz) gives the ESP32's own ~45 kOhm
++// pull-ups time to raise the lines; no external pull-ups are needed.
++constexpr uint8_t HALF_US = 20;
++}
++
++void SoftI2c::sdaHigh() { pinMode(sda, INPUT_PULLUP); }
++void SoftI2c::sdaLow() { digitalWrite(sda, LOW); pinMode(sda, OUTPUT); }
++void SoftI2c::sclHigh() { pinMode(scl, INPUT_PULLUP); }
++void SoftI2c::sclLow() { digitalWrite(scl, LOW); pinMode(scl, OUTPUT); }
++
++void SoftI2c::begin(uint8_t sdaPin, uint8_t sclPin) {
++    sda = sdaPin;
++    scl = sclPin;
++    busFree();
++}
++
++void SoftI2c::busFree() {
++    sdaHigh();
++    sclHigh();
++}
++
++void SoftI2c::start() {
++    sdaHigh();
++    sclHigh();
++    delayMicroseconds(HALF_US);
++    sdaLow();
++    delayMicroseconds(HALF_US);
++    sclLow();
++}
++
++void SoftI2c::stop() {
++    sdaLow();
++    delayMicroseconds(HALF_US);
++    sclHigh();
++    delayMicroseconds(HALF_US);
++    sdaHigh();
++    delayMicroseconds(HALF_US);
++}
++
++bool SoftI2c::writeByte(uint8_t value) {
++    for (uint8_t i = 0; i < 8; i++) {
++        if (value & 0x80) sdaHigh(); else sdaLow();
++        value <<= 1;
++        delayMicroseconds(HALF_US);
++        sclHigh();
++        delayMicroseconds(HALF_US);
++        sclLow();
++    }
++    sdaHigh();                       // release for the ACK bit
++    delayMicroseconds(HALF_US);
++    sclHigh();
++    delayMicroseconds(HALF_US);
++    bool ack = digitalRead(sda) == LOW;
++    sclLow();
++    return ack;
++}
++
++uint8_t SoftI2c::readByte(bool ack) {
++    uint8_t value = 0;
++    sdaHigh();
++    for (uint8_t i = 0; i < 8; i++) {
++        delayMicroseconds(HALF_US);
++        sclHigh();
++        delayMicroseconds(HALF_US);
++        value = (value << 1) | (digitalRead(sda) ? 1 : 0);
++        sclLow();
++    }
++    if (ack) sdaLow(); else sdaHigh();
++    delayMicroseconds(HALF_US);
++    sclHigh();
++    delayMicroseconds(HALF_US);
++    sclLow();
++    sdaHigh();
++    return value;
++}
++
++// True if both lines idle high once released. An empty header also reads
++// high, so callers still need an address probe to prove a device is there.
++bool SoftI2c::busHasPullups() {
++    busFree();
++    delayMicroseconds(100);
++    return digitalRead(sda) && digitalRead(scl);
++}
++
++void SoftI2c::recover() {
++    busFree();
++    delayMicroseconds(HALF_US);
++    for (uint8_t i = 0; i < 9 && digitalRead(sda) == LOW; i++) {
++        sclLow();
++        delayMicroseconds(HALF_US);
++        sclHigh();
++        delayMicroseconds(HALF_US);
++    }
++    stop();
++}
++
++bool SoftI2c::probe(uint8_t addr7) {
++    start();
++    bool ack = writeByte(addr7 << 1);
++    stop();
++    return ack;
++}
++
++bool SoftI2c::write(uint8_t addr7, const uint8_t* data, size_t len) {
++    start();
++    bool ok = writeByte(addr7 << 1);
++    for (size_t i = 0; ok && i < len; i++) ok = writeByte(data[i]);
++    stop();
++    return ok;
++}
++
++bool SoftI2c::read(uint8_t addr7, uint8_t* data, size_t len) {
++    start();
++    bool ok = writeByte((addr7 << 1) | 1);
++    if (ok) {
++        for (size_t i = 0; i < len; i++) data[i] = readByte(i + 1 < len);
++    }
++    stop();
++    return ok;
++}
+diff --git a/src/Boards/Common/Views/SoftI2c.h b/src/Boards/Common/Views/SoftI2c.h
+new file mode 100644
+index 00000000..fed4dc4f
+--- /dev/null
++++ b/src/Boards/Common/Views/SoftI2c.h
+@@ -0,0 +1,44 @@
++#pragma once
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include "Boards/Common/Views/II2cBus.h"
++
++// Bit-banged I2C master on two plain GPIOs, for the status display. It
++// deliberately avoids Wire/Wire1: both hardware I2C controllers belong to the
++// I2C mode and the sensors.
++//
++// Open drain is emulated: high = pin as INPUT_PULLUP (the ESP32's own ~45 kOhm
++// pull-ups, plus any on the display board), low = OUTPUT driving LOW.
++// About 20 us per half period (~25 kHz).
++class SoftI2c final : public II2cBus {
++public:
++    // Remembers the pins and releases both lines high.
++    void begin(uint8_t sdaPin, uint8_t sclPin);
++    // True if both lines idle high once released.
++    bool busHasPullups();
++    // Frees a slave that holds SDA low: up to 9 SCL clocks, then a STOP.
++    void recover() override;
++    // Address-only transaction. True = ACK.
++    bool probe(uint8_t addr7) override;
++    // START, address (write), bytes, STOP. True only if every byte ACKed;
++    // stops sending at the first NACK.
++    bool write(uint8_t addr7, const uint8_t* data, size_t len) override;
++    // START, address (read), bytes (ACK all but the last), STOP.
++    bool read(uint8_t addr7, uint8_t* data, size_t len);
++
++private:
++    void busFree();
++    void sdaHigh();
++    void sdaLow();
++    void sclHigh();
++    void sclLow();
++    void start();
++    void stop();
++    bool writeByte(uint8_t value);   // true = ACK
++    uint8_t readByte(bool ack);
++
++    uint8_t sda = 0;
++    uint8_t scl = 0;
++};
+diff --git a/src/Boards/Common/Views/Ssd1309.cpp b/src/Boards/Common/Views/Ssd1309.cpp
+new file mode 100644
+index 00000000..5ec0f86d
+--- /dev/null
++++ b/src/Boards/Common/Views/Ssd1309.cpp
+@@ -0,0 +1,114 @@
++#include "Ssd1309.h"
++
++#include "Boards/Common/Views/OledFrame.h"
++
++namespace {
++constexpr uint8_t CONTROL_COMMANDS = 0x00;
++constexpr uint8_t CONTROL_DATA = 0x40;
++
++// SSD1309: no 0x8D charge pump (the module has its own boost converter).
++// Page addressing; A1/C8 = segment remap + COM scan reversed (swap to A0/C0
++// if the panel shows upside down).
++const uint8_t INIT[] = {
++    CONTROL_COMMANDS,
++    0xAE,        // display off
++    0xD5, 0xA0,  // clock divide / oscillator
++    0xA8, 0x3F,  // multiplex 64
++    0xD3, 0x00,  // display offset 0
++    0x40,        // start line 0
++    0x20, 0x02,  // page addressing mode
++    0xA1,        // segment remap
++    0xC8,        // COM scan direction
++    0xDA, 0x12,  // COM pins: alternative
++    0x81, 0x7F,  // contrast
++    0xD9, 0xF1,  // pre-charge
++    0xDB, 0x34,  // VCOMH deselect
++    0xA4,        // follow RAM
++    0xA6,        // normal (not inverted)
++    0xAF,        // display on
++};
++}
++
++Ssd1309::Ssd1309(II2cBus& bus) : bus(bus) {}
++
++bool Ssd1309::send(const uint8_t* data, size_t len) {
++    for (uint8_t attempt = 0; attempt < 3; attempt++) {
++        if (bus.write(addr, data, len)) return true;
++        bus.recover();
++    }
++    return false;
++}
++
++bool Ssd1309::findDisplay() {
++    for (uint8_t a : {uint8_t(0x3C), uint8_t(0x3D)}) {
++        if (bus.probe(a)) {
++            addr = a;
++            return true;
++        }
++    }
++    return false;
++}
++
++bool Ssd1309::begin() {
++    found = false;
++    needsInit = false;
++    valid.fill(false);
++    if (!findDisplay()) return false;
++    if (!send(INIT, sizeof(INIT))) return false;
++    found = true;
++    OledScreen blank;
++    blank.fill(std::string());
++    writeRows(blank);
++    return true;
++}
++
++bool Ssd1309::refresh(const OledScreen& screen) {
++    if (!found) {
++        if (!findDisplay()) return false;
++        found = true;
++    }
++    // INIT without its leading 0xAE (display off): control byte, then the rest.
++    uint8_t cmds[sizeof(INIT) - 1];
++    cmds[0] = CONTROL_COMMANDS;
++    for (size_t i = 2; i < sizeof(INIT); i++) cmds[i - 1] = INIT[i];
++    if (!send(cmds, sizeof(cmds))) {
++        needsInit = true;
++        return false;
++    }
++    needsInit = false;
++    valid.fill(false);
++    return writeRows(screen);
++}
++
++bool Ssd1309::present() const { return found; }
++uint8_t Ssd1309::address() const { return addr; }
++
++bool Ssd1309::writeRow(uint8_t row, const Pixels& pixels) {
++    const uint8_t cmd[] = {CONTROL_COMMANDS, uint8_t(0xB0 + row), 0x00, 0x10};
++    if (!send(cmd, sizeof(cmd))) return false;
++    uint8_t data[129];
++    data[0] = CONTROL_DATA;
++    for (size_t i = 0; i < pixels.size(); i++) data[i + 1] = pixels[i];
++    return send(data, sizeof(data));
++}
++
++bool Ssd1309::writeRows(const OledScreen& screen) {
++    if (!found) return false;
++    if (needsInit) {
++        if (!bus.probe(addr) || !send(INIT, sizeof(INIT))) return false;
++        needsInit = false;
++        valid.fill(false);   // a re-powered panel's RAM is undefined
++    }
++    for (uint8_t row = 0; row < 8; row++) {
++        Pixels pixels = OledFrame::renderRow(screen[row]);
++        if (valid[row] && shown[row] == pixels) continue;
++        valid[row] = false;
++        if (!writeRow(row, pixels)) {
++            needsInit = true;
++            return false;
++        }
++        shown[row] = pixels;
++        valid[row] = true;
++    }
++    return true;
++}
+diff --git a/src/Boards/Common/Views/Ssd1309.h b/src/Boards/Common/Views/Ssd1309.h
+new file mode 100644
+index 00000000..be510008
+--- /dev/null
++++ b/src/Boards/Common/Views/Ssd1309.h
+@@ -0,0 +1,42 @@
++#pragma once
++
++#include <array>
++#include <stdint.h>
++
++#include "Boards/Common/Views/II2cBus.h"
++#include "Models/OledScreen.h"
++
++// 2.42" 128x64 SSD1309 OLED on I2C ("2.42OLED-IIC"), text only. Rows are
++// sent one 8-pixel page at a time, and only when their pixels changed.
++class Ssd1309 {
++public:
++    explicit Ssd1309(II2cBus& bus);
++
++    // Probes 0x3C then 0x3D, sends the init sequence and clears the screen.
++    // False = no display answered (or it stopped answering during init).
++    bool begin();
++    bool present() const;
++    uint8_t address() const;
++    // False if absent or on a NACK that survived the retries. After a failure
++    // the display may have lost power, so the next call re-probes, re-inits
++    // and resends every row.
++    bool writeRows(const OledScreen& screen);
++    // Finds the display if none was found yet, re-sends the init sequence
++    // (without "display off", so a running screen does not blink) and redraws
++    // every row. Called periodically: the bus cannot always tell that the
++    // display lost power, and a re-powered SSD1309 sits blank and switched off.
++    bool refresh(const OledScreen& screen);
++
++private:
++    bool send(const uint8_t* data, size_t len);   // up to 3 tries
++    bool findDisplay();                           // probe 0x3C then 0x3D
++    using Pixels = std::array<uint8_t, 128>;
++    bool writeRow(uint8_t row, const Pixels& pixels);
++
++    II2cBus& bus;
++    uint8_t addr = 0;
++    bool found = false;
++    bool needsInit = false;   // a write failed: init again before the next one
++    std::array<Pixels, 8> shown{};   // what each row last showed, as pixels
++    std::array<bool, 8> valid{};
++};
+diff --git a/src/Boards/S3DevKit/S3DevKitBoard.h b/src/Boards/S3DevKit/S3DevKitBoard.h
+index f1ead9e1..42ddd9ed 100644
+--- a/src/Boards/S3DevKit/S3DevKitBoard.h
++++ b/src/Boards/S3DevKit/S3DevKitBoard.h
+@@ -3,7 +3,7 @@
+ #ifdef DEVICE_S3DEVKIT
+ 
+ #include "Boards/Common/Views/RgbLedView.h"
+-#include "Boards/Common/Views/LcdView.h"
++#include "Boards/Common/Views/OledView.h"
+ #include "Boards/Common/Views/CompositeDeviceView.h"
+ #include "Boards/Common/Inputs/DefaultInput.h"
+ #include "Boards/Common/Serial/BoardHostSerial.h"
+@@ -18,8 +18,14 @@ public:
+ private:
+     BoardHostSerial hostSerial;
+     RgbLedView ledView{LED_PIN};
+-    LcdView lcdView{LCD_SDA_PIN, LCD_SCL_PIN};
+-    CompositeDeviceView deviceView{ledView, lcdView};
++#ifdef OLED_SDA_PIN
++    // Status OLED on its own two GPIOs; boards without the flags keep the
++    // plain LED view.
++    OledView oledView{OLED_SDA_PIN, OLED_SCL_PIN};
++    CompositeDeviceView deviceView{ledView, oledView};
++#else
++    RgbLedView& deviceView = ledView;
++#endif
+     DefaultInput deviceInput;
+ };
+ 
+diff --git a/src/Models/OledScreen.h b/src/Models/OledScreen.h
+new file mode 100644
+index 00000000..947d1131
+--- /dev/null
++++ b/src/Models/OledScreen.h
+@@ -0,0 +1,7 @@
++#pragma once
++
++#include <array>
++#include <string>
++
++// Eight text rows of the 128x64 status OLED, 21 characters each (6x8 cells).
++using OledScreen = std::array<std::string, 8>;
+diff --git a/src/Transformers/LcdScreenTransformer.cpp b/src/Transformers/LcdScreenTransformer.cpp
+index ee4baafe..38f87a8b 100644
+--- a/src/Transformers/LcdScreenTransformer.cpp
++++ b/src/Transformers/LcdScreenTransformer.cpp
+@@ -2,6 +2,8 @@
+ 
+ #include <algorithm>
+ 
++#include "Transformers/LoomPins.h"
++
+ namespace {
+ 
+ constexpr size_t kWidth = 16;
+@@ -13,32 +15,6 @@ std::string fit(const std::string& s, size_t width) {
+     return out;
+ }
+ 
+-struct Pin {
+-    std::string name;
+-    std::string number;
+-};
+-
+-std::vector<Pin> parsePins(const PinoutConfig& config) {
+-    static const std::string marker = " GPIO ";
+-    std::vector<Pin> pins;
+-    for (const auto& m : config.getMappings()) {
+-        size_t pos = m.find(marker);
+-        if (pos == std::string::npos || pos == 0) continue;
+-        // Leading digits only: PinoutTransformer may append " ..." to a line.
+-        size_t start = pos + marker.size();
+-        size_t end = start;
+-        while (end < m.size() && m[end] >= '0' && m[end] <= '9') end++;
+-        if (end == start) continue;
+-        std::string num = m.substr(start, end - start);
+-        std::string name = m.substr(0, pos);
+-        size_t sp = name.rfind(' ');
+-        if (sp != std::string::npos) name = name.substr(sp + 1);  // multi-word: last word
+-        if (name.empty()) continue;
+-        pins.push_back({name, num});
+-    }
+-    return pins;
+-}
+-
+ std::string abbreviate(const std::string& name) {
+     if (name == "MOSI") return "MO";
+     if (name == "MISO") return "MI";
+@@ -51,21 +27,7 @@ std::string abbreviate(const std::string& name) {
+     return name.substr(0, 2);
+ }
+ 
+-// A GPIO named as on the Bus Pirate 6 loom's heat shrink, as it lands on the
+-// ESP32 Bit Pirate Dock (red VOUT on VIO): GPIO13 is IO0 ... GPIO15 is IO7.
+-// A GPIO that is not on the dock's header shows as "G<number>".
+-std::string loomLabel(const std::string& gpio) {
+-    static const char* const loom[][2] = {
+-        {"13", "IO0"}, {"12", "IO1"}, {"11", "IO2"}, {"10", "IO3"},
+-        {"18", "IO4"}, {"17", "IO5"}, {"16", "IO6"}, {"15", "IO7"},
+-    };
+-    for (const auto& entry : loom) {
+-        if (gpio == entry[0]) return entry[1];
+-    }
+-    return "G" + gpio;
+-}
+-
+-std::string slot(const Pin& p) {
++std::string slot(const LoomPin& p) {
+     return fit(abbreviate(p.name) + " " + loomLabel(p.number), 8);
+ }
+ 
+@@ -89,13 +51,13 @@ LcdScreen LcdScreenTransformer::adapter(const std::string& name) {
+ 
+ std::vector<LcdScreen> LcdScreenTransformer::pinPages(const PinoutConfig& config) {
+     std::vector<LcdScreen> pages;
+-    auto pins = parsePins(config);
++    auto pins = parseLoomPins(config);
+     if (pins.empty()) return pages;
+ 
+     // LED strips are treated as 3-wire (WS2812 / NeoPixel: 5V, GND, DATA),
+     // the only kind this build drives: the clock pin is not shown, 5V is.
+     if (config.getMode() == "LED") {
+-        auto it = std::find_if(pins.begin(), pins.end(), [](const Pin& p) { return p.name == "DATA"; });
++        auto it = std::find_if(pins.begin(), pins.end(), [](const LoomPin& p) { return p.name == "DATA"; });
+         if (it == pins.end()) return pages;
+         std::string l1 = fit("LED", 5) + " " + fit(fit(it->name, 4) + " " + loomLabel(it->number), 10);
+         pages.push_back({fit(l1, kWidth), fit(fit("GND", 6) + "5V", kWidth)});
+@@ -104,7 +66,7 @@ std::vector<LcdScreen> LcdScreenTransformer::pinPages(const PinoutConfig& config
+ 
+     // 1-2 pins: mode + name + IO on line 1, GND + second pin on line 2.
+     if (pins.size() <= 2) {
+-        auto cell = [](const Pin& p) { return fit(p.name, 4) + " " + loomLabel(p.number); };
++        auto cell = [](const LoomPin& p) { return fit(p.name, 4) + " " + loomLabel(p.number); };
+         std::string l1 = fit(config.getMode(), 5) + " " + fit(cell(pins[0]), 10);
+         std::string l2 = fit("GND", 6);
+         if (pins.size() == 2) l2 += cell(pins[1]);
+diff --git a/src/Transformers/LoomPins.cpp b/src/Transformers/LoomPins.cpp
+new file mode 100644
+index 00000000..62c2f326
+--- /dev/null
++++ b/src/Transformers/LoomPins.cpp
+@@ -0,0 +1,47 @@
++#include "LoomPins.h"
++
++std::vector<LoomPin> parseLoomPins(const PinoutConfig& config) {
++    static const std::string marker = " GPIO ";
++    std::vector<LoomPin> pins;
++    for (const auto& m : config.getMappings()) {
++        size_t pos = m.find(marker);
++        if (pos == std::string::npos || pos == 0) continue;
++        // Leading digits only: PinoutTransformer may append " ..." to a line.
++        size_t start = pos + marker.size();
++        size_t end = start;
++        while (end < m.size() && m[end] >= '0' && m[end] <= '9') end++;
++        if (end == start) continue;
++        std::string num = m.substr(start, end - start);
++        std::string name = m.substr(0, pos);
++        size_t sp = name.rfind(' ');
++        if (sp != std::string::npos) name = name.substr(sp + 1);  // multi-word: last word
++        if (name.empty()) continue;
++        pins.push_back({name, num});
++    }
++    return pins;
++}
++
++std::string loomLabel(const std::string& gpio) {
++    static const char* const loom[][2] = {
++        {"13", "IO0"}, {"12", "IO1"}, {"11", "IO2"}, {"10", "IO3"},
++        {"18", "IO4"}, {"17", "IO5"}, {"16", "IO6"}, {"15", "IO7"},
++    };
++    for (const auto& entry : loom) {
++        if (gpio == entry[0]) return entry[1];
++    }
++    return "G" + gpio;
++}
++
++std::string loomColour(const std::string& label) {
++    // Must match buspirate/boards/bp6.py BP6_CABLE (checked by busPirate's
++    // tests/test_bitpirate_oled_patch.py).
++    static const char* const colours[][2] = {
++        {"VOUT", "red"}, {"IO0", "orange"}, {"IO1", "yellow"}, {"IO2", "green"},
++        {"IO3", "blue"}, {"IO4", "purple"}, {"IO5", "brown"}, {"IO6", "grey"},
++        {"IO7", "white"}, {"GND", "black"},
++    };
++    for (const auto& entry : colours) {
++        if (label == entry[0]) return entry[1];
++    }
++    return "";
++}
+diff --git a/src/Transformers/LoomPins.h b/src/Transformers/LoomPins.h
+new file mode 100644
+index 00000000..f0fba224
+--- /dev/null
++++ b/src/Transformers/LoomPins.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++#include <string>
++#include <vector>
++
++#include "Models/PinoutConfig.h"
++
++// A mode's pins as the status displays show them, named by the Bus Pirate 6
++// loom wire they land on in the ESP32 Bit Pirate Dock (red VOUT on VIO).
++struct LoomPin {
++    std::string name;     // signal: last word of the mapping's name, e.g. "SDA"
++    std::string number;   // GPIO number as text, e.g. "13"
++};
++
++// Lines "<NAME> GPIO <n>[ ...]" of the pinout; other lines are skipped.
++std::vector<LoomPin> parseLoomPins(const PinoutConfig& config);
++// GPIO13 is IO0 ... GPIO15 is IO7; a GPIO not on the dock's header is "G<n>".
++std::string loomLabel(const std::string& gpio);
++// Wire colour of a loom label (VOUT, IO0..IO7, GND), as the app's BP6_CABLE.
++// "" for anything else.
++std::string loomColour(const std::string& label);
+diff --git a/src/Transformers/OledScreenTransformer.cpp b/src/Transformers/OledScreenTransformer.cpp
+new file mode 100644
+index 00000000..e8e76897
+--- /dev/null
++++ b/src/Transformers/OledScreenTransformer.cpp
+@@ -0,0 +1,102 @@
++#include "OledScreenTransformer.h"
++
++#include <algorithm>
++
++#include "Transformers/LoomPins.h"
++
++namespace oled_layout {
++
++constexpr size_t kWidth = 21;
++constexpr size_t kPinsOnSinglePage = 5;   // + title, GND, VIO = 8 rows
++constexpr size_t kPinsPerPage = 6;        // + title, one spare row
++
++// Cut to `width`, then pad with spaces to `width`.
++std::string fit(const std::string& s, size_t width) {
++    std::string out = s.substr(0, width);
++    out.resize(width, ' ');
++    return out;
++}
++
++OledScreen screen(const std::vector<std::string>& rows) {
++    OledScreen s;
++    for (size_t i = 0; i < s.size(); i++) s[i] = fit(i < rows.size() ? rows[i] : "", kWidth);
++    return s;
++}
++
++// "IO0 orange SDA": label (4), colour (7), signal (10).
++std::string row(const std::string& label, const std::string& colour, const std::string& signal) {
++    return fit(label, 4) + fit(colour, 7) + fit(signal, 10);
++}
++
++std::string pinRow(const LoomPin& p) {
++    std::string label = loomLabel(p.number);
++    return row(label, loomColour(label), p.name);
++}
++
++}  // namespace oled_layout
++
++using namespace oled_layout;
++
++OledScreen OledScreenTransformer::splash(const std::string& version) {
++    return screen({"Bit Pirate", version});
++}
++
++OledScreen OledScreenTransformer::connection(TerminalTypeEnum type, const std::string& ip) {
++    bool wifi = (type == TerminalTypeEnum::WiFiAp || type == TerminalTypeEnum::WiFiClient);
++    if (!wifi || ip.empty() || ip == "0.0.0.0") return screen({"Bit Pirate", "", "USB"});
++    return screen({"Bit Pirate", "", "WiFi", ip});
++}
++
++OledScreen OledScreenTransformer::adapter(const std::string& name) {
++    return screen({name});
++}
++
++std::string OledScreenTransformer::loomColour(const std::string& label) {
++    return ::loomColour(label);
++}
++
++std::vector<OledScreen> OledScreenTransformer::pinPages(const PinoutConfig& config) {
++    std::vector<OledScreen> pages;
++    auto pins = parseLoomPins(config);
++    if (pins.empty()) return pages;
++    const std::string mode = config.getMode();
++    const std::string gnd = row("GND", loomColour("GND"), "");
++    const std::string vio = row("VIO", loomColour("VOUT"), "");
++
++    // LED strips are treated as 3-wire (WS2812 / NeoPixel: 5V, GND, DATA),
++    // the only kind this build drives: the clock pin is not shown, 5V is.
++    if (mode == "LED") {
++        auto it = std::find_if(pins.begin(), pins.end(), [](const LoomPin& p) { return p.name == "DATA"; });
++        if (it == pins.end()) return pages;
++        pages.push_back(screen({mode, pinRow(*it), gnd, "5V  DevKit 5V pin"}));
++        return pages;
++    }
++
++    if (pins.size() <= kPinsOnSinglePage) {
++        std::vector<std::string> rows{mode};
++        for (const auto& p : pins) rows.push_back(pinRow(p));
++        rows.push_back(gnd);
++        rows.push_back(vio);
++        pages.push_back(screen(rows));
++        return pages;
++    }
++
++    // Too many for one screen: 6 pins per page, GND and VIO after the last
++    // pin, on an extra page if the last one has no room for both.
++    std::vector<std::vector<std::string>> bodies;
++    for (size_t i = 0; i < pins.size(); i += kPinsPerPage) {
++        std::vector<std::string> body;
++        for (size_t k = i; k < pins.size() && k < i + kPinsPerPage; k++) body.push_back(pinRow(pins[k]));
++        bodies.push_back(body);
++    }
++    if (bodies.back().size() + 2 > 7) bodies.push_back({});
++    bodies.back().push_back(gnd);
++    bodies.back().push_back(vio);
++
++    for (size_t i = 0; i < bodies.size(); i++) {
++        std::vector<std::string> rows{mode + " " + std::to_string(i + 1) + "/" + std::to_string(bodies.size())};
++        rows.insert(rows.end(), bodies[i].begin(), bodies[i].end());
++        pages.push_back(screen(rows));
++    }
++    return pages;
++}
+diff --git a/src/Transformers/OledScreenTransformer.h b/src/Transformers/OledScreenTransformer.h
+new file mode 100644
+index 00000000..c151deed
+--- /dev/null
++++ b/src/Transformers/OledScreenTransformer.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++#include <string>
++#include <vector>
++
++#include "Enums/TerminalTypeEnum.h"
++#include "Models/OledScreen.h"
++#include "Models/PinoutConfig.h"
++
++// Pure text layout for the 2.42" 128x64 status OLED: 8 rows of exactly 21
++// characters. No hardware, no Arduino headers.
++class OledScreenTransformer {
++public:
++    static OledScreen splash(const std::string& version);
++    static OledScreen connection(TerminalTypeEnum type, const std::string& ip);
++    static OledScreen adapter(const std::string& name);
++
++    // One row per used loom pin ("IO0 orange SDA"), then GND and VIO.
++    // Empty vector = the mode has no pins; the caller shows connection().
++    static std::vector<OledScreen> pinPages(const PinoutConfig& config);
++    static std::string loomColour(const std::string& loomLabel);
++};
+diff --git a/test/Transformers/test_OledScreenTransformer.cpp b/test/Transformers/test_OledScreenTransformer.cpp
+new file mode 100644
+index 00000000..dd84a753
+--- /dev/null
++++ b/test/Transformers/test_OledScreenTransformer.cpp
+@@ -0,0 +1,157 @@
++#include <unity.h>
++
++#include <cstring>
++
++#include "Transformers/OledScreenTransformer.h"
++
++namespace oled_screen_tests {
++
++PinoutConfig cfg(const std::string& mode, const std::vector<std::string>& mappings) {
++    PinoutConfig c;
++    c.setMode(mode);
++    c.setMappings(mappings);
++    return c;
++}
++
++std::string pad(const std::string& s) {
++    std::string out = s;
++    out.resize(21, ' ');
++    return out;
++}
++
++void expectRows(const std::vector<std::string>& rows, const OledScreen& s) {
++    for (size_t i = 0; i < 8; i++) {
++        TEST_ASSERT_EQUAL_UINT32(21, s[i].size());
++        TEST_ASSERT_EQUAL_STRING(pad(i < rows.size() ? rows[i] : "").c_str(), s[i].c_str());
++    }
++}
++
++void test_i2c_page() {
++    auto p = OledScreenTransformer::pinPages(cfg("I2C", {"SDA GPIO 13", "SCL GPIO 12", "FREQ 100000"}));
++    TEST_ASSERT_EQUAL_UINT32(1, p.size());
++    expectRows({"I2C", "IO0 orange SDA", "IO1 yellow SCL", "GND black", "VIO red"}, p[0]);
++}
++
++void test_spi_page() {
++    auto p = OledScreenTransformer::pinPages(
++        cfg("SPI", {"MISO GPIO 18", "CS GPIO 17", "CLK GPIO 16", "MOSI GPIO 15"}));
++    TEST_ASSERT_EQUAL_UINT32(1, p.size());
++    expectRows({"SPI", "IO4 purple MISO", "IO5 brown  CS", "IO6 grey   CLK", "IO7 white  MOSI",
++                "GND black", "VIO red"}, p[0]);
++}
++
++void test_led_page() {
++    auto p = OledScreenTransformer::pinPages(
++        cfg("LED", {"DATA GPIO 15", "CLOCK GPIO 16", "LED COUNT 128", "ws2812"}));
++    TEST_ASSERT_EQUAL_UINT32(1, p.size());
++    expectRows({"LED", "IO7 white  DATA", "GND black", "5V  DevKit 5V pin"}, p[0]);
++    for (const auto& row : p[0]) TEST_ASSERT_NULL(strstr(row.c_str(), "CLOCK"));
++}
++
++void test_led_without_data_is_empty() {
++    TEST_ASSERT_TRUE(OledScreenTransformer::pinPages(cfg("LED", {"LED COUNT 16", "apa102"})).empty());
++}
++
++void test_off_loom_pin() {
++    auto p = OledScreenTransformer::pinPages(cfg("1WIRE", {"DATA GPIO 6"}));
++    TEST_ASSERT_EQUAL_UINT32(1, p.size());
++    expectRows({"1WIRE", "G6         DATA", "GND black", "VIO red"}, p[0]);
++}
++
++void test_multiword_name_uses_last_word() {
++    auto p = OledScreenTransformer::pinPages(cfg("RFID", {"RFID SDA GPIO 15", "RFID SCL GPIO 16"}));
++    expectRows({"RFID", "IO7 white  SDA", "IO6 grey   SCL", "GND black", "VIO red"}, p[0]);
++}
++
++void test_five_pins_one_page() {
++    auto p = OledScreenTransformer::pinPages(cfg("JTAG", {"SCAN GPIO 13", "SCAN GPIO 12", "SCAN GPIO 11",
++                                                          "SCAN GPIO 10", "SCAN GPIO 18"}));
++    TEST_ASSERT_EQUAL_UINT32(1, p.size());
++    TEST_ASSERT_EQUAL_STRING(pad("VIO red").c_str(), p[0][7].c_str());
++}
++
++void test_many_pins_page() {
++    auto p = OledScreenTransformer::pinPages(cfg("X", {"A GPIO 13", "B GPIO 12", "C GPIO 11", "D GPIO 10",
++                                                       "E GPIO 18", "F GPIO 17", "G GPIO 16", "H GPIO 15"}));
++    TEST_ASSERT_EQUAL_UINT32(2, p.size());
++    TEST_ASSERT_EQUAL_STRING(pad("X 1/2").c_str(), p[0][0].c_str());
++    TEST_ASSERT_EQUAL_STRING(pad("X 2/2").c_str(), p[1][0].c_str());
++    int pinRows = 0, gndRows = 0;
++    for (const auto& page : p) {
++        for (const auto& row : page) {
++            if (row.rfind("IO", 0) == 0) pinRows++;
++            if (row == pad("GND black")) gndRows++;
++        }
++    }
++    TEST_ASSERT_EQUAL_INT(8, pinRows);
++    TEST_ASSERT_EQUAL_INT(1, gndRows);
++}
++
++void test_six_pins_gnd_on_extra_page() {
++    auto p = OledScreenTransformer::pinPages(cfg("X", {"A GPIO 13", "B GPIO 12", "C GPIO 11",
++                                                       "D GPIO 10", "E GPIO 18", "F GPIO 17"}));
++    TEST_ASSERT_EQUAL_UINT32(2, p.size());
++    TEST_ASSERT_EQUAL_STRING(pad("X 1/2").c_str(), p[0][0].c_str());
++    expectRows({"X 2/2", "GND black", "VIO red"}, p[1]);
++}
++
++void test_no_pins_empty() {
++    TEST_ASSERT_TRUE(OledScreenTransformer::pinPages(cfg("HIZ", {})).empty());
++}
++
++void test_connection_wifi() {
++    expectRows({"Bit Pirate", "", "WiFi", "192.168.1.42"},
++               OledScreenTransformer::connection(TerminalTypeEnum::WiFiClient, "192.168.1.42"));
++    expectRows({"Bit Pirate", "", "WiFi", "192.168.4.1"},
++               OledScreenTransformer::connection(TerminalTypeEnum::WiFiAp, "192.168.4.1"));
++}
++
++void test_connection_usb() {
++    expectRows({"Bit Pirate", "", "USB"}, OledScreenTransformer::connection(TerminalTypeEnum::SerialPort, ""));
++    expectRows({"Bit Pirate", "", "USB"}, OledScreenTransformer::connection(TerminalTypeEnum::Standalone, "1.2.3.4"));
++}
++
++void test_connection_zero_ip() {
++    expectRows({"Bit Pirate", "", "USB"}, OledScreenTransformer::connection(TerminalTypeEnum::WiFiClient, "0.0.0.0"));
++}
++
++void test_splash() {
++    expectRows({"Bit Pirate", "1.8"}, OledScreenTransformer::splash("1.8"));
++}
++
++void test_truncates_to_21() {
++    std::string name = "abcdefghijklmnopqrstuvwxyz0123";
++    expectRows({name.substr(0, 21)}, OledScreenTransformer::adapter(name));
++}
++
++void test_colours_match_table() {
++    const char* const expected[][2] = {
++        {"VOUT", "red"}, {"IO0", "orange"}, {"IO1", "yellow"}, {"IO2", "green"}, {"IO3", "blue"},
++        {"IO4", "purple"}, {"IO5", "brown"}, {"IO6", "grey"}, {"IO7", "white"}, {"GND", "black"}};
++    for (const auto& e : expected) {
++        TEST_ASSERT_EQUAL_STRING(e[1], OledScreenTransformer::loomColour(e[0]).c_str());
++    }
++    TEST_ASSERT_EQUAL_STRING("", OledScreenTransformer::loomColour("G6").c_str());
++}
++
++}  // namespace oled_screen_tests
++
++void runOledScreenTransformerTests() {
++    using namespace oled_screen_tests;
++    RUN_TEST(test_i2c_page);
++    RUN_TEST(test_spi_page);
++    RUN_TEST(test_led_page);
++    RUN_TEST(test_led_without_data_is_empty);
++    RUN_TEST(test_off_loom_pin);
++    RUN_TEST(test_multiword_name_uses_last_word);
++    RUN_TEST(test_five_pins_one_page);
++    RUN_TEST(test_many_pins_page);
++    RUN_TEST(test_six_pins_gnd_on_extra_page);
++    RUN_TEST(test_no_pins_empty);
++    RUN_TEST(test_connection_wifi);
++    RUN_TEST(test_connection_usb);
++    RUN_TEST(test_connection_zero_ip);
++    RUN_TEST(test_splash);
++    RUN_TEST(test_truncates_to_21);
++    RUN_TEST(test_colours_match_table);
++}
+diff --git a/test/Views/FakeI2cBus.h b/test/Views/FakeI2cBus.h
+new file mode 100644
+index 00000000..0a3d4741
+--- /dev/null
++++ b/test/Views/FakeI2cBus.h
+@@ -0,0 +1,31 @@
++#pragma once
++
++#include <set>
++#include <vector>
++
++#include "Boards/Common/Views/II2cBus.h"
++
++// Records every write; ACKs only the addresses in `present`. Once
++// `nackAfter` writes have succeeded, every later write NACKs (0 = never).
++class FakeI2cBus final : public II2cBus {
++public:
++    std::set<uint8_t> present;
++    size_t nackAfter = 0;
++    std::vector<uint8_t> probes;
++    std::vector<std::vector<uint8_t>> writes;   // successful and failed
++    size_t okWrites = 0;
++    int recovers = 0;
++
++    bool probe(uint8_t addr7) override {
++        probes.push_back(addr7);
++        return present.count(addr7) > 0;
++    }
++    bool write(uint8_t addr7, const uint8_t* data, size_t len) override {
++        writes.emplace_back(data, data + len);
++        if (!present.count(addr7)) return false;
++        if (nackAfter && okWrites >= nackAfter) return false;
++        okWrites++;
++        return true;
++    }
++    void recover() override { recovers++; }
++};
+diff --git a/test/Views/test_OledFrame.cpp b/test/Views/test_OledFrame.cpp
+new file mode 100644
+index 00000000..f4f18814
+--- /dev/null
++++ b/test/Views/test_OledFrame.cpp
+@@ -0,0 +1,43 @@
++#include <unity.h>
++
++#include "Boards/Common/Views/Font5x7.h"
++#include "Boards/Common/Views/OledFrame.h"
++
++namespace oled_frame_tests {
++
++void test_render_space_is_blank() {
++    auto row = OledFrame::renderRow(" ");
++    for (uint8_t b : row) TEST_ASSERT_EQUAL_UINT8(0, b);
++}
++
++void test_render_A_matches_font() {
++    auto row = OledFrame::renderRow("A");
++    for (int i = 0; i < 5; i++) TEST_ASSERT_EQUAL_UINT8(FONT5X7['A' - 0x20][i], row[i]);
++    TEST_ASSERT_EQUAL_UINT8(0, row[5]);
++    // 'A' is not blank
++    TEST_ASSERT_NOT_EQUAL(0, row[0] | row[1] | row[2] | row[3] | row[4]);
++}
++
++void test_render_cuts_at_21() {
++    auto row = OledFrame::renderRow(std::string(30, 'A'));
++    for (int i = 0; i < 5; i++) TEST_ASSERT_EQUAL_UINT8(FONT5X7['A' - 0x20][i], row[120 + i]);
++    TEST_ASSERT_EQUAL_UINT8(0, row[125]);
++    TEST_ASSERT_EQUAL_UINT8(0, row[126]);
++    TEST_ASSERT_EQUAL_UINT8(0, row[127]);
++}
++
++void test_font_unknown_char() {
++    auto a = OledFrame::renderRow("\xC3");
++    auto b = OledFrame::renderRow("?");
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(b.data(), a.data(), 128);
++}
++
++}  // namespace oled_frame_tests
++
++void runOledFrameTests() {
++    using namespace oled_frame_tests;
++    RUN_TEST(test_render_space_is_blank);
++    RUN_TEST(test_render_A_matches_font);
++    RUN_TEST(test_render_cuts_at_21);
++    RUN_TEST(test_font_unknown_char);
++}
+diff --git a/test/Views/test_Ssd1309.cpp b/test/Views/test_Ssd1309.cpp
+new file mode 100644
+index 00000000..cd91b343
+--- /dev/null
++++ b/test/Views/test_Ssd1309.cpp
+@@ -0,0 +1,198 @@
++#include <unity.h>
++
++#include "../Views/FakeI2cBus.h"
++#include "Boards/Common/Views/Ssd1309.h"
++
++namespace ssd1309_tests {
++
++const std::vector<uint8_t> kInit = {
++    0x00, 0xAE, 0xD5, 0xA0, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x20, 0x02,
++    0xA1, 0xC8, 0xDA, 0x12, 0x81, 0x7F, 0xD9, 0xF1, 0xDB, 0x34, 0xA4, 0xA6, 0xAF};
++
++OledScreen blank() {
++    OledScreen s;
++    s.fill(std::string(21, ' '));
++    return s;
++}
++
++// Data transfers start with the 0x40 control byte.
++size_t dataWrites(const FakeI2cBus& bus) {
++    size_t n = 0;
++    for (const auto& w : bus.writes) if (!w.empty() && w[0] == 0x40) n++;
++    return n;
++}
++
++void test_begin_probes_3c_then_3d() {
++    FakeI2cBus bus;
++    bus.present = {0x3D};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    TEST_ASSERT_TRUE(oled.present());
++    TEST_ASSERT_EQUAL_HEX8(0x3D, oled.address());
++    TEST_ASSERT_EQUAL_UINT32(2, bus.probes.size());
++    TEST_ASSERT_EQUAL_HEX8(0x3C, bus.probes[0]);
++}
++
++void test_begin_absent() {
++    FakeI2cBus bus;
++    Ssd1309 oled(bus);
++    TEST_ASSERT_FALSE(oled.begin());
++    TEST_ASSERT_FALSE(oled.present());
++    TEST_ASSERT_TRUE(bus.probes.size() <= 2);
++    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
++}
++
++void test_begin_sends_init_sequence() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    TEST_ASSERT_TRUE(bus.writes.size() >= 1);
++    TEST_ASSERT_EQUAL_UINT32(kInit.size(), bus.writes[0].size());
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(kInit.data(), bus.writes[0].data(), kInit.size());
++    // and clears all 8 rows
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++void test_write_rows_only_changed() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    OledScreen a = blank();
++    a[0] = "I2C";
++    TEST_ASSERT_TRUE(oled.writeRows(a));
++    OledScreen b = a;
++    b[3] = "changed";
++    bus.writes.clear();
++    TEST_ASSERT_TRUE(oled.writeRows(b));
++    TEST_ASSERT_EQUAL_UINT32(1, dataWrites(bus));
++    const std::vector<uint8_t> cmd = {0x00, 0xB3, 0x00, 0x10};
++    TEST_ASSERT_EQUAL_UINT32(2, bus.writes.size());
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(cmd.data(), bus.writes[0].data(), cmd.size());
++    TEST_ASSERT_EQUAL_UINT32(129, bus.writes[1].size());
++}
++
++void test_write_rows_stops_on_nack() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    bus.nackAfter = bus.okWrites;   // everything from now on NACKs
++    bus.writes.clear();
++    OledScreen s = blank();
++    for (auto& r : s) r = "x";
++    TEST_ASSERT_FALSE(oled.writeRows(s));
++    TEST_ASSERT_TRUE(bus.writes.size() <= 3);
++}
++
++// A failed write may mean the display lost power (replugged, brown-out): it
++// then wakes up blank and switched off, so the next write starts with a fresh
++// init and resends every row.
++void test_write_rows_reinits_after_failure() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    OledScreen s = blank();
++    s[0] = "x";
++    TEST_ASSERT_TRUE(oled.writeRows(s));
++    bus.nackAfter = bus.okWrites;
++    s[1] = "y";
++    TEST_ASSERT_FALSE(oled.writeRows(s));
++    bus.nackAfter = 0;
++    bus.writes.clear();
++    TEST_ASSERT_TRUE(oled.writeRows(s));
++    TEST_ASSERT_TRUE(bus.writes.size() >= 1);
++    TEST_ASSERT_EQUAL_UINT32(kInit.size(), bus.writes[0].size());
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(kInit.data(), bus.writes[0].data(), kInit.size());
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++void test_write_rows_failed_reinit_returns_false() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    bus.present.clear();   // unplugged
++    OledScreen s = blank();
++    s[0] = "x";
++    TEST_ASSERT_FALSE(oled.writeRows(s));   // fails, marks for re-init
++    bus.writes.clear();
++    TEST_ASSERT_FALSE(oled.writeRows(s));   // re-probe NACKs: no writes
++    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
++}
++
++void test_write_rows_absent_is_noop() {
++    FakeI2cBus bus;
++    Ssd1309 oled(bus);
++    oled.begin();
++    bus.writes.clear();
++    TEST_ASSERT_FALSE(oled.writeRows(blank()));
++    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
++}
++
++// The periodic refresh re-sends the init sequence without "display off"
++// (0xAE), so a running screen never blinks.
++std::vector<uint8_t> refreshInit() {
++    std::vector<uint8_t> v = kInit;
++    v.erase(v.begin() + 1);   // drop 0xAE after the control byte
++    return v;
++}
++
++void test_refresh_redraws_all_rows_without_blink() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    OledScreen s = blank();
++    s[0] = "I2C";
++    TEST_ASSERT_TRUE(oled.writeRows(s));
++    bus.writes.clear();
++    TEST_ASSERT_TRUE(oled.refresh(s));
++    auto init = refreshInit();
++    TEST_ASSERT_EQUAL_UINT32(init.size(), bus.writes[0].size());
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(init.data(), bus.writes[0].data(), init.size());
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++// A display plugged in after boot (or after an unplug the bus could not see)
++// is found and started by the next refresh.
++void test_refresh_finds_late_display() {
++    FakeI2cBus bus;
++    Ssd1309 oled(bus);
++    TEST_ASSERT_FALSE(oled.begin());
++    bus.present = {0x3D};
++    OledScreen s = blank();
++    s[0] = "USB";
++    TEST_ASSERT_TRUE(oled.refresh(s));
++    TEST_ASSERT_TRUE(oled.present());
++    TEST_ASSERT_EQUAL_HEX8(0x3D, oled.address());
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++void test_refresh_absent_sends_nothing() {
++    FakeI2cBus bus;
++    Ssd1309 oled(bus);
++    oled.begin();
++    bus.writes.clear();
++    TEST_ASSERT_FALSE(oled.refresh(blank()));
++    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
++}
++
++}  // namespace ssd1309_tests
++
++void runSsd1309Tests() {
++    using namespace ssd1309_tests;
++    RUN_TEST(test_begin_probes_3c_then_3d);
++    RUN_TEST(test_begin_absent);
++    RUN_TEST(test_begin_sends_init_sequence);
++    RUN_TEST(test_write_rows_only_changed);
++    RUN_TEST(test_write_rows_stops_on_nack);
++    RUN_TEST(test_write_rows_reinits_after_failure);
++    RUN_TEST(test_write_rows_failed_reinit_returns_false);
++    RUN_TEST(test_write_rows_absent_is_noop);
++    RUN_TEST(test_refresh_redraws_all_rows_without_blink);
++    RUN_TEST(test_refresh_finds_late_display);
++    RUN_TEST(test_refresh_absent_sends_nothing);
++}
+diff --git a/test/test_main.cpp b/test/test_main.cpp
+index 6b9ed8be..a95347e1 100644
+--- a/test/test_main.cpp
++++ b/test/test_main.cpp
+@@ -8,7 +8,11 @@
+ #include "../src/Transformers/TerminalCommandTransformer.cpp"
+ #include "../src/Transformers/InstructionTransformer.cpp"
+ #include "../src/Transformers/PinoutTransformer.cpp"
++#include "../src/Transformers/LoomPins.cpp"
+ #include "../src/Transformers/LcdScreenTransformer.cpp"
++#include "../src/Transformers/OledScreenTransformer.cpp"
++#include "../src/Boards/Common/Views/OledFrame.cpp"
++#include "../src/Boards/Common/Views/Ssd1309.cpp"
+ #include "../src/Transformers/AtTransformer.cpp"
+ #include "../src/Transformers/InfraredRemoteTransformer.cpp"
+ #include "../src/Transformers/Bpio2Transformer.cpp"
+@@ -63,7 +67,10 @@
+ #include "Transformers/test_InstructionTransformer.cpp"
+ #include "Transformers/test_PinoutTransformer.cpp"
+ #include "Transformers/test_LcdScreenTransformer.cpp"
++#include "Transformers/test_OledScreenTransformer.cpp"
+ #include "Views/test_CompositeDeviceView.cpp"
++#include "Views/test_OledFrame.cpp"
++#include "Views/test_Ssd1309.cpp"
+ #include "Transformers/test_AtTransformer.cpp"
+ #include "Transformers/test_InfraredRemoteTransformer.cpp"
+ #include "Transformers/test_Bpio2Transformer.cpp"
+@@ -130,7 +137,10 @@ int main(int, char**) {
+     runInstructionTransformerTests();
+     runPinoutTransformerTests();
+     runLcdScreenTransformerTests();
++    runOledScreenTransformerTests();
+     runCompositeDeviceViewTests();
++    runOledFrameTests();
++    runSsd1309Tests();
+     runAtTransformerTests();
+     runInfraredRemoteTransformerTests();
+     runBpio2TransformerTests();
