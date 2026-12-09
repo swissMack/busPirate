@@ -345,10 +345,10 @@ index 00000000..96489608
 +};
 diff --git a/src/Boards/Common/Views/OledView.cpp b/src/Boards/Common/Views/OledView.cpp
 new file mode 100644
-index 00000000..b5113c92
+index 00000000..4c2c7bbc
 --- /dev/null
 +++ b/src/Boards/Common/Views/OledView.cpp
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,124 @@
 +#include "OledView.h"
 +
 +#include <Arduino.h>
@@ -358,6 +358,8 @@ index 00000000..b5113c92
 +namespace {
 +constexpr uint32_t PAGE_MS = 3000;
 +constexpr uint32_t SPLASH_MS = 2000;
++constexpr uint32_t RETRY_MS = 1000;
++constexpr uint32_t TASK_STACK = 3072;
 +
 +// Holds the mutex for the lifetime of the scope.
 +class Lock {
@@ -385,15 +387,36 @@ index 00000000..b5113c92
 +    mutex = xSemaphoreCreateMutex();
 +    timer = xTimerCreate("oledpage", pdMS_TO_TICKS(PAGE_MS), pdTRUE, this, onPageTimer);
 +    if (mutex == nullptr || timer == nullptr) return;
++    wanted = OledScreenTransformer::splash(GlobalState::getInstance().getVersion());
++    if (xTaskCreate(drawTask, "oleddraw", TASK_STACK, this, tskIDLE_PRIORITY + 1, &task) != pdPASS) return;
 +    ready = true;
 +
-+    Lock lock(mutex);
-+    showScreen(OledScreenTransformer::splash(GlobalState::getInstance().getVersion()));
++    xTaskNotifyGive(task);
 +    vTaskDelay(pdMS_TO_TICKS(SPLASH_MS));
 +}
 +
 +void OledView::showScreen(const OledScreen& screen) {
-+    oled.writeRows(screen);
++    wanted = screen;
++    xTaskNotifyGive(task);
++}
++
++void OledView::drawTask(void* self) {
++    static_cast<OledView*>(self)->drawLoop();
++}
++
++void OledView::drawLoop() {
++    bool failed = false;
++    for (;;) {
++        // Wait for a new screen; while the last write failed, also wake up
++        // every second to try again.
++        ulTaskNotifyTake(pdTRUE, failed ? pdMS_TO_TICKS(RETRY_MS) : portMAX_DELAY);
++        OledScreen next;
++        {
++            Lock lock(mutex);
++            next = wanted;
++        }
++        failed = !oled.writeRows(next);
++    }
 +}
 +
 +void OledView::stopPaging() {
@@ -452,10 +475,10 @@ index 00000000..b5113c92
 +}
 diff --git a/src/Boards/Common/Views/OledView.h b/src/Boards/Common/Views/OledView.h
 new file mode 100644
-index 00000000..43f0f0a4
+index 00000000..ce26e767
 --- /dev/null
 +++ b/src/Boards/Common/Views/OledView.h
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,60 @@
 +#pragma once
 +
 +#include <vector>
@@ -467,6 +490,7 @@ index 00000000..43f0f0a4
 +
 +#include <freertos/FreeRTOS.h>
 +#include <freertos/semphr.h>
++#include <freertos/task.h>
 +#include <freertos/timers.h>
 +
 +// Status OLED (2.42" SSD1309, 128x64): shows the boot splash, the connection
@@ -475,8 +499,13 @@ index 00000000..43f0f0a4
 +// name. If no display answers, every method returns immediately and the
 +// firmware behaves exactly as without it.
 +//
-+// All Ssd1309 access and all page state sit behind one mutex, so a mode
-+// change can never interleave with the paging timer and tear a screen.
++// Drawing runs in its own low-priority task: a full screen takes about half a
++// second of bit-banged I2C, and show() is called on the command path and
++// inside sampling loops, so callers only post the wanted screen and return.
++// The task always draws the latest posted screen; after a failed write
++// (display unplugged or browned out) it retries every second, so a replugged
++// display comes back by itself. Only the task touches the Ssd1309 after
++// initialize(); the mutex guards the page state and the wanted screen.
 +class OledView : public NoScreenDeviceView {
 +public:
 +    OledView(uint8_t sda, uint8_t scl);
@@ -491,8 +520,10 @@ index 00000000..43f0f0a4
 +
 +private:
 +    static void onPageTimer(TimerHandle_t timer);
++    static void drawTask(void* self);
++    void drawLoop();
 +    void advancePage();
-+    void showScreen(const OledScreen& screen);  // caller holds the mutex
++    void showScreen(const OledScreen& screen);  // caller holds the mutex; posts it to the task
 +    void stopPaging();                          // caller holds the mutex
 +
 +    uint8_t sda;
@@ -503,6 +534,8 @@ index 00000000..43f0f0a4
 +    bool ready = false;         // display found
 +    SemaphoreHandle_t mutex = nullptr;
 +    TimerHandle_t timer = nullptr;
++    TaskHandle_t task = nullptr;
++    OledScreen wanted;
 +    std::vector<OledScreen> pages;
 +    size_t pageIndex = 0;
 +};
@@ -689,10 +722,10 @@ index 00000000..fed4dc4f
 +};
 diff --git a/src/Boards/Common/Views/Ssd1309.cpp b/src/Boards/Common/Views/Ssd1309.cpp
 new file mode 100644
-index 00000000..e0a3e487
+index 00000000..b59dff80
 --- /dev/null
 +++ b/src/Boards/Common/Views/Ssd1309.cpp
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,90 @@
 +#include "Ssd1309.h"
 +
 +#include "Boards/Common/Views/OledFrame.h"
@@ -736,6 +769,7 @@ index 00000000..e0a3e487
 +
 +bool Ssd1309::begin() {
 +    found = false;
++    needsInit = false;
 +    valid.fill(false);
 +    for (uint8_t a : {uint8_t(0x3C), uint8_t(0x3D)}) {
 +        if (!bus.probe(a)) continue;
@@ -764,11 +798,19 @@ index 00000000..e0a3e487
 +
 +bool Ssd1309::writeRows(const OledScreen& screen) {
 +    if (!found) return false;
++    if (needsInit) {
++        if (!bus.probe(addr) || !send(INIT, sizeof(INIT))) return false;
++        needsInit = false;
++        valid.fill(false);   // a re-powered panel's RAM is undefined
++    }
 +    for (uint8_t row = 0; row < 8; row++) {
 +        Pixels pixels = OledFrame::renderRow(screen[row]);
 +        if (valid[row] && shown[row] == pixels) continue;
 +        valid[row] = false;
-+        if (!writeRow(row, pixels)) return false;
++        if (!writeRow(row, pixels)) {
++            needsInit = true;
++            return false;
++        }
 +        shown[row] = pixels;
 +        valid[row] = true;
 +    }
@@ -776,10 +818,10 @@ index 00000000..e0a3e487
 +}
 diff --git a/src/Boards/Common/Views/Ssd1309.h b/src/Boards/Common/Views/Ssd1309.h
 new file mode 100644
-index 00000000..e6626b9d
+index 00000000..c5e28938
 --- /dev/null
 +++ b/src/Boards/Common/Views/Ssd1309.h
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,36 @@
 +#pragma once
 +
 +#include <array>
@@ -799,8 +841,9 @@ index 00000000..e6626b9d
 +    bool begin();
 +    bool present() const;
 +    uint8_t address() const;
-+    // False if absent or on a NACK that survived the retries; the rows not
-+    // confirmed are sent again on the next call.
++    // False if absent or on a NACK that survived the retries. After a failure
++    // the display may have lost power, so the next call re-probes, re-inits
++    // and resends every row.
 +    bool writeRows(const OledScreen& screen);
 +
 +private:
@@ -811,6 +854,7 @@ index 00000000..e6626b9d
 +    II2cBus& bus;
 +    uint8_t addr = 0;
 +    bool found = false;
++    bool needsInit = false;   // a write failed: init again before the next one
 +    std::array<Pixels, 8> shown{};   // what each row last showed, as pixels
 +    std::array<bool, 8> valid{};
 +};
@@ -1418,10 +1462,10 @@ index 00000000..f4f18814
 +}
 diff --git a/test/Views/test_Ssd1309.cpp b/test/Views/test_Ssd1309.cpp
 new file mode 100644
-index 00000000..286dc2d9
+index 00000000..5a48eacd
 --- /dev/null
 +++ b/test/Views/test_Ssd1309.cpp
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,147 @@
 +#include <unity.h>
 +
 +#include "../Views/FakeI2cBus.h"
@@ -1510,19 +1554,41 @@ index 00000000..286dc2d9
 +    TEST_ASSERT_TRUE(bus.writes.size() <= 3);
 +}
 +
-+void test_write_rows_resends_after_failure() {
++// A failed write may mean the display lost power (replugged, brown-out): it
++// then wakes up blank and switched off, so the next write starts with a fresh
++// init and resends every row.
++void test_write_rows_reinits_after_failure() {
 +    FakeI2cBus bus;
 +    bus.present = {0x3C};
 +    Ssd1309 oled(bus);
 +    TEST_ASSERT_TRUE(oled.begin());
 +    OledScreen s = blank();
 +    s[0] = "x";
++    TEST_ASSERT_TRUE(oled.writeRows(s));
 +    bus.nackAfter = bus.okWrites;
++    s[1] = "y";
 +    TEST_ASSERT_FALSE(oled.writeRows(s));
 +    bus.nackAfter = 0;
 +    bus.writes.clear();
 +    TEST_ASSERT_TRUE(oled.writeRows(s));
-+    TEST_ASSERT_EQUAL_UINT32(1, dataWrites(bus));
++    TEST_ASSERT_TRUE(bus.writes.size() >= 1);
++    TEST_ASSERT_EQUAL_UINT32(kInit.size(), bus.writes[0].size());
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(kInit.data(), bus.writes[0].data(), kInit.size());
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++void test_write_rows_failed_reinit_returns_false() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    bus.present.clear();   // unplugged
++    OledScreen s = blank();
++    s[0] = "x";
++    TEST_ASSERT_FALSE(oled.writeRows(s));   // fails, marks for re-init
++    bus.writes.clear();
++    TEST_ASSERT_FALSE(oled.writeRows(s));   // re-probe NACKs: no writes
++    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
 +}
 +
 +void test_write_rows_absent_is_noop() {
@@ -1543,7 +1609,8 @@ index 00000000..286dc2d9
 +    RUN_TEST(test_begin_sends_init_sequence);
 +    RUN_TEST(test_write_rows_only_changed);
 +    RUN_TEST(test_write_rows_stops_on_nack);
-+    RUN_TEST(test_write_rows_resends_after_failure);
++    RUN_TEST(test_write_rows_reinits_after_failure);
++    RUN_TEST(test_write_rows_failed_reinit_returns_false);
 +    RUN_TEST(test_write_rows_absent_is_noop);
 +}
 diff --git a/test/test_main.cpp b/test/test_main.cpp

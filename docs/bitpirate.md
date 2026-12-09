@@ -249,7 +249,10 @@ A 2.42" 128x64 OLED (SSD1309, sold as "2.42OLED-IIC") can stand in for the
 16x2 LCD. It is a glanceable status screen: nothing to press, it just follows
 the board. Patch: `firmware/bitpirate-1.8-oled.patch`. It replaces the LCD in
 the firmware, so fit one or the other. To go back to the LCD, build without
-this patch. Without an OLED fitted, the firmware behaves as before.
+this patch. Without an OLED fitted, the firmware behaves as before. The
+screen is drawn in the background, so mode changes are not slowed down by
+it, and an OLED unplugged and plugged back in recovers within a second,
+without a reboot.
 
 **What it shows** (8 lines of 21 characters)
 

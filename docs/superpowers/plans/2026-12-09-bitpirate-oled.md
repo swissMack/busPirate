@@ -195,5 +195,5 @@ Per the owner's rules: show this list first, ask how things are wired before giv
 - [ ] **Step 2:** OLED **unplugged**: the board boots, the app connects, and an I2C scan works. This proves Review Focus 1.
 - [ ] **Step 3:** Owner confirms each wire end-to-end (pin name + colour): GND→G, VDD→3V3, SCL→GPIO 9, SDA→GPIO 8. Reset: the splash shows, then the connection screen (USB, or WiFi + IP).
 - [ ] **Step 4:** From the app enter I2C, SPI, UART, 1-Wire and LED. For each, photograph or read the screen and compare it with the app's wiring view. Colours and IO numbers must match.
-- [ ] **Step 5:** Unplug the OLED while in a mode and change mode. The board still responds.
+- [ ] **Step 5:** Unplug the OLED while in a mode and change mode. The board still responds, and a mode change feels as quick as without the OLED. Plug it back in: the screen returns within about a second, without a reboot.
 - [ ] **Step 6:** If the image is mirrored or upside down, swap `A1/C8` ↔ `A0/C0` in the init sequence, then rebuild, re-export the patch and re-run the Task 5 tests. Record the results in the busPirate memory/docs.
