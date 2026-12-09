@@ -583,11 +583,13 @@ index ec5f8b7c..f1ead9e1 100644
  
 diff --git a/src/Transformers/LcdScreenTransformer.cpp b/src/Transformers/LcdScreenTransformer.cpp
 new file mode 100644
-index 00000000..45cecc7a
+index 00000000..ee4baafe
 --- /dev/null
 +++ b/src/Transformers/LcdScreenTransformer.cpp
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,123 @@
 +#include "LcdScreenTransformer.h"
++
++#include <algorithm>
 +
 +namespace {
 +
@@ -676,8 +678,18 @@ index 00000000..45cecc7a
 +
 +std::vector<LcdScreen> LcdScreenTransformer::pinPages(const PinoutConfig& config) {
 +    std::vector<LcdScreen> pages;
-+    const auto pins = parsePins(config);
++    auto pins = parsePins(config);
 +    if (pins.empty()) return pages;
++
++    // LED strips are treated as 3-wire (WS2812 / NeoPixel: 5V, GND, DATA),
++    // the only kind this build drives: the clock pin is not shown, 5V is.
++    if (config.getMode() == "LED") {
++        auto it = std::find_if(pins.begin(), pins.end(), [](const Pin& p) { return p.name == "DATA"; });
++        if (it == pins.end()) return pages;
++        std::string l1 = fit("LED", 5) + " " + fit(fit(it->name, 4) + " " + loomLabel(it->number), 10);
++        pages.push_back({fit(l1, kWidth), fit(fit("GND", 6) + "5V", kWidth)});
++        return pages;
++    }
 +
 +    // 1-2 pins: mode + name + IO on line 1, GND + second pin on line 2.
 +    if (pins.size() <= 2) {
@@ -728,10 +740,10 @@ index 00000000..fb30f243
 +};
 diff --git a/test/Transformers/test_LcdScreenTransformer.cpp b/test/Transformers/test_LcdScreenTransformer.cpp
 new file mode 100644
-index 00000000..12de94f8
+index 00000000..598baf0d
 --- /dev/null
 +++ b/test/Transformers/test_LcdScreenTransformer.cpp
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,178 @@
 +#include <unity.h>
 +
 +#include "Transformers/LcdScreenTransformer.h"
@@ -872,6 +884,13 @@ index 00000000..12de94f8
 +    expectScreen("INFRA TX   G4   ", "GND             ", p[0]);
 +}
 +
++void test_led_three_wire() {
++    auto p = LcdScreenTransformer::pinPages(
++        cfg("LED", {"DATA GPIO 15", "CLOCK GPIO 16", "LED COUNT 128", "ws2812"}));
++    TEST_ASSERT_EQUAL_UINT32(1, p.size());
++    expectScreen("LED   DATA IO7  ", "GND   5V        ", p[0]);
++}
++
 +void test_no_pins() {
 +    TEST_ASSERT_TRUE(LcdScreenTransformer::pinPages(cfg("LED", {"LED COUNT 16", "apa102"})).empty());
 +    TEST_ASSERT_TRUE(LcdScreenTransformer::pinPages(cfg("HIZ", {})).empty());
@@ -900,6 +919,7 @@ index 00000000..12de94f8
 +    RUN_TEST(test_multiword_many_pins_use_last_word);
 +    RUN_TEST(test_hduart_single_word_slash_name);
 +    RUN_TEST(test_long_mode_name);
++    RUN_TEST(test_led_three_wire);
 +    RUN_TEST(test_no_pins);
 +}
 diff --git a/test/Views/test_CompositeDeviceView.cpp b/test/Views/test_CompositeDeviceView.cpp
