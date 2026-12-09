@@ -345,10 +345,10 @@ index 00000000..96489608
 +};
 diff --git a/src/Boards/Common/Views/OledView.cpp b/src/Boards/Common/Views/OledView.cpp
 new file mode 100644
-index 00000000..4c2c7bbc
+index 00000000..112cac76
 --- /dev/null
 +++ b/src/Boards/Common/Views/OledView.cpp
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,129 @@
 +#include "OledView.h"
 +
 +#include <Arduino.h>
@@ -358,7 +358,7 @@ index 00000000..4c2c7bbc
 +namespace {
 +constexpr uint32_t PAGE_MS = 3000;
 +constexpr uint32_t SPLASH_MS = 2000;
-+constexpr uint32_t RETRY_MS = 1000;
++constexpr uint32_t REFRESH_MS = 5000;
 +constexpr uint32_t TASK_STACK = 3072;
 +
 +// Holds the mutex for the lifetime of the scope.
@@ -381,9 +381,10 @@ index 00000000..4c2c7bbc
 +
 +    bus.begin(sda, scl);
 +    bus.recover();
-+    if (!bus.busHasPullups()) return;   // a line held low: nothing usable attached
-+    if (!oled.begin()) return;
++    bool found = oled.begin();
 +
++    // The task runs even with no display found: the periodic refresh picks
++    // up one plugged in later.
 +    mutex = xSemaphoreCreateMutex();
 +    timer = xTimerCreate("oledpage", pdMS_TO_TICKS(PAGE_MS), pdTRUE, this, onPageTimer);
 +    if (mutex == nullptr || timer == nullptr) return;
@@ -392,7 +393,7 @@ index 00000000..4c2c7bbc
 +    ready = true;
 +
 +    xTaskNotifyGive(task);
-+    vTaskDelay(pdMS_TO_TICKS(SPLASH_MS));
++    if (found) vTaskDelay(pdMS_TO_TICKS(SPLASH_MS));   // no display: do not hold up the boot
 +}
 +
 +void OledView::showScreen(const OledScreen& screen) {
@@ -405,17 +406,21 @@ index 00000000..4c2c7bbc
 +}
 +
 +void OledView::drawLoop() {
-+    bool failed = false;
 +    for (;;) {
-+        // Wait for a new screen; while the last write failed, also wake up
-+        // every second to try again.
-+        ulTaskNotifyTake(pdTRUE, failed ? pdMS_TO_TICKS(RETRY_MS) : portMAX_DELAY);
++        // A new screen: send the rows that changed. Every 5 s with nothing
++        // new: re-init and redraw everything, which brings back a display
++        // that was plugged in late, replugged or browned out.
++        bool posted = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(REFRESH_MS)) > 0;
 +        OledScreen next;
 +        {
 +            Lock lock(mutex);
 +            next = wanted;
 +        }
-+        failed = !oled.writeRows(next);
++        if (posted) {
++            oled.writeRows(next);
++        } else {
++            oled.refresh(next);
++        }
 +    }
 +}
 +
@@ -475,7 +480,7 @@ index 00000000..4c2c7bbc
 +}
 diff --git a/src/Boards/Common/Views/OledView.h b/src/Boards/Common/Views/OledView.h
 new file mode 100644
-index 00000000..ce26e767
+index 00000000..65640626
 --- /dev/null
 +++ b/src/Boards/Common/Views/OledView.h
 @@ -0,0 +1,60 @@
@@ -496,15 +501,15 @@ index 00000000..ce26e767
 +// Status OLED (2.42" SSD1309, 128x64): shows the boot splash, the connection
 +// (Wi-Fi IP or USB), the current mode's loom wiring (one row per wire, with
 +// its colour; paged every 3 s only when it does not fit), or the adapter
-+// name. If no display answers, every method returns immediately and the
-+// firmware behaves exactly as without it.
++// name. With no display attached the firmware behaves as without it: callers
++// only post screens, and the task's probe every 5 s is a NACK on GPIO 8/9.
 +//
 +// Drawing runs in its own low-priority task: a full screen takes about half a
 +// second of bit-banged I2C, and show() is called on the command path and
 +// inside sampling loops, so callers only post the wanted screen and return.
-+// The task always draws the latest posted screen; after a failed write
-+// (display unplugged or browned out) it retries every second, so a replugged
-+// display comes back by itself. Only the task touches the Ssd1309 after
++// The task always draws the latest posted screen, and every 5 s it re-inits
++// the display and redraws everything, so a display plugged in after boot,
++// replugged or browned out comes back by itself within 5 s. Only the task touches the Ssd1309 after
 +// initialize(); the mutex guards the page state and the wanted screen.
 +class OledView : public NoScreenDeviceView {
 +public:
@@ -722,10 +727,10 @@ index 00000000..fed4dc4f
 +};
 diff --git a/src/Boards/Common/Views/Ssd1309.cpp b/src/Boards/Common/Views/Ssd1309.cpp
 new file mode 100644
-index 00000000..b59dff80
+index 00000000..5ec0f86d
 --- /dev/null
 +++ b/src/Boards/Common/Views/Ssd1309.cpp
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,114 @@
 +#include "Ssd1309.h"
 +
 +#include "Boards/Common/Views/OledFrame.h"
@@ -767,21 +772,45 @@ index 00000000..b59dff80
 +    return false;
 +}
 +
++bool Ssd1309::findDisplay() {
++    for (uint8_t a : {uint8_t(0x3C), uint8_t(0x3D)}) {
++        if (bus.probe(a)) {
++            addr = a;
++            return true;
++        }
++    }
++    return false;
++}
++
 +bool Ssd1309::begin() {
 +    found = false;
 +    needsInit = false;
 +    valid.fill(false);
-+    for (uint8_t a : {uint8_t(0x3C), uint8_t(0x3D)}) {
-+        if (!bus.probe(a)) continue;
-+        addr = a;
-+        if (!send(INIT, sizeof(INIT))) return false;
++    if (!findDisplay()) return false;
++    if (!send(INIT, sizeof(INIT))) return false;
++    found = true;
++    OledScreen blank;
++    blank.fill(std::string());
++    writeRows(blank);
++    return true;
++}
++
++bool Ssd1309::refresh(const OledScreen& screen) {
++    if (!found) {
++        if (!findDisplay()) return false;
 +        found = true;
-+        OledScreen blank;
-+        blank.fill(std::string());
-+        writeRows(blank);
-+        return true;
 +    }
-+    return false;
++    // INIT without its leading 0xAE (display off): control byte, then the rest.
++    uint8_t cmds[sizeof(INIT) - 1];
++    cmds[0] = CONTROL_COMMANDS;
++    for (size_t i = 2; i < sizeof(INIT); i++) cmds[i - 1] = INIT[i];
++    if (!send(cmds, sizeof(cmds))) {
++        needsInit = true;
++        return false;
++    }
++    needsInit = false;
++    valid.fill(false);
++    return writeRows(screen);
 +}
 +
 +bool Ssd1309::present() const { return found; }
@@ -818,10 +847,10 @@ index 00000000..b59dff80
 +}
 diff --git a/src/Boards/Common/Views/Ssd1309.h b/src/Boards/Common/Views/Ssd1309.h
 new file mode 100644
-index 00000000..c5e28938
+index 00000000..be510008
 --- /dev/null
 +++ b/src/Boards/Common/Views/Ssd1309.h
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,42 @@
 +#pragma once
 +
 +#include <array>
@@ -845,9 +874,15 @@ index 00000000..c5e28938
 +    // the display may have lost power, so the next call re-probes, re-inits
 +    // and resends every row.
 +    bool writeRows(const OledScreen& screen);
++    // Finds the display if none was found yet, re-sends the init sequence
++    // (without "display off", so a running screen does not blink) and redraws
++    // every row. Called periodically: the bus cannot always tell that the
++    // display lost power, and a re-powered SSD1309 sits blank and switched off.
++    bool refresh(const OledScreen& screen);
 +
 +private:
 +    bool send(const uint8_t* data, size_t len);   // up to 3 tries
++    bool findDisplay();                           // probe 0x3C then 0x3D
 +    using Pixels = std::array<uint8_t, 128>;
 +    bool writeRow(uint8_t row, const Pixels& pixels);
 +
@@ -1462,10 +1497,10 @@ index 00000000..f4f18814
 +}
 diff --git a/test/Views/test_Ssd1309.cpp b/test/Views/test_Ssd1309.cpp
 new file mode 100644
-index 00000000..5a48eacd
+index 00000000..cd91b343
 --- /dev/null
 +++ b/test/Views/test_Ssd1309.cpp
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,198 @@
 +#include <unity.h>
 +
 +#include "../Views/FakeI2cBus.h"
@@ -1600,6 +1635,54 @@ index 00000000..5a48eacd
 +    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
 +}
 +
++// The periodic refresh re-sends the init sequence without "display off"
++// (0xAE), so a running screen never blinks.
++std::vector<uint8_t> refreshInit() {
++    std::vector<uint8_t> v = kInit;
++    v.erase(v.begin() + 1);   // drop 0xAE after the control byte
++    return v;
++}
++
++void test_refresh_redraws_all_rows_without_blink() {
++    FakeI2cBus bus;
++    bus.present = {0x3C};
++    Ssd1309 oled(bus);
++    TEST_ASSERT_TRUE(oled.begin());
++    OledScreen s = blank();
++    s[0] = "I2C";
++    TEST_ASSERT_TRUE(oled.writeRows(s));
++    bus.writes.clear();
++    TEST_ASSERT_TRUE(oled.refresh(s));
++    auto init = refreshInit();
++    TEST_ASSERT_EQUAL_UINT32(init.size(), bus.writes[0].size());
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(init.data(), bus.writes[0].data(), init.size());
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++// A display plugged in after boot (or after an unplug the bus could not see)
++// is found and started by the next refresh.
++void test_refresh_finds_late_display() {
++    FakeI2cBus bus;
++    Ssd1309 oled(bus);
++    TEST_ASSERT_FALSE(oled.begin());
++    bus.present = {0x3D};
++    OledScreen s = blank();
++    s[0] = "USB";
++    TEST_ASSERT_TRUE(oled.refresh(s));
++    TEST_ASSERT_TRUE(oled.present());
++    TEST_ASSERT_EQUAL_HEX8(0x3D, oled.address());
++    TEST_ASSERT_EQUAL_UINT32(8, dataWrites(bus));
++}
++
++void test_refresh_absent_sends_nothing() {
++    FakeI2cBus bus;
++    Ssd1309 oled(bus);
++    oled.begin();
++    bus.writes.clear();
++    TEST_ASSERT_FALSE(oled.refresh(blank()));
++    TEST_ASSERT_EQUAL_UINT32(0, bus.writes.size());
++}
++
 +}  // namespace ssd1309_tests
 +
 +void runSsd1309Tests() {
@@ -1612,6 +1695,9 @@ index 00000000..5a48eacd
 +    RUN_TEST(test_write_rows_reinits_after_failure);
 +    RUN_TEST(test_write_rows_failed_reinit_returns_false);
 +    RUN_TEST(test_write_rows_absent_is_noop);
++    RUN_TEST(test_refresh_redraws_all_rows_without_blink);
++    RUN_TEST(test_refresh_finds_late_display);
++    RUN_TEST(test_refresh_absent_sends_nothing);
 +}
 diff --git a/test/test_main.cpp b/test/test_main.cpp
 index 6b9ed8be..a95347e1 100644

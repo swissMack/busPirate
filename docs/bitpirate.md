@@ -251,8 +251,9 @@ the board. Patch: `firmware/bitpirate-1.8-oled.patch`. It replaces the LCD in
 the firmware, so fit one or the other. To go back to the LCD, build without
 this patch. Without an OLED fitted, the firmware behaves as before. The
 screen is drawn in the background, so mode changes are not slowed down by
-it, and an OLED unplugged and plugged back in recovers within a second,
-without a reboot.
+it. Every 5 s it re-starts and redraws the display, so an OLED plugged in
+after start-up, or unplugged and plugged back in, lights up within 5 s
+without a reset.
 
 **What it shows** (8 lines of 21 characters)
 
@@ -291,6 +292,11 @@ DevKit's own header:
 | SCL | GPIO 9 |
 | SDA | GPIO 8 |
 
+**Check GND and VDD by the printed labels before powering up.** Reversed,
+the 3V3 rail shorts through the OLED (the DevKit's power LED goes out) and
+kills the module's input regulator U6. That happened on 2026-12-09: unplug at
+once. With U6 lifted the short was gone, so the module can be repaired.
+
 Powered from 3V3, any pull-ups on the OLED board pull to 3.3 V, so nothing
 needs removing. The firmware also uses the ESP32's own pull-ups and runs the
 I2C at about 25 kHz.
@@ -317,8 +323,11 @@ pio run -e s3-devkit-n16-r8
 Flash the app only, as for the LCD. If the picture is upside down, swap
 `0xA1`/`0xC8` for `0xA0`/`0xC0` in `Ssd1309.cpp`'s init list.
 
-Hardware verification is still pending: it builds and its native tests pass,
-but it has not yet been run with the OLED.
+Verified on hardware 2026-12-09 (DevKit in the Dock, second module): boot
+with and without the OLED, I2C / SPI / UART screens match the app's wiring
+view, text the right way up, mode changes stay quick with the OLED
+unplugged, and the display recovers after a replug and after being plugged
+in late. 1-Wire and LED screens are covered by the native tests only.
 
 ## How it differs from a Bus Pirate
 
