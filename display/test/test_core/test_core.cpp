@@ -263,6 +263,18 @@ void test_overview_drops_unused_loom_wires_when_pins_are_off_it() {
     TEST_ASSERT_EQUAL(10, s.overviewRows().size());
 }
 
+void test_board_label_says_last_seen_when_unlinked() {
+    ScreenState s;
+    TEST_ASSERT_EQUAL_STRING("Board", s.boardLabel().c_str());
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 1000);
+    TEST_ASSERT_EQUAL_STRING("Board: I2C", s.boardLabel().c_str());
+    s.tick(1000 + core::LINK_TIMEOUT_MS);
+    TEST_ASSERT_FALSE(s.linked());
+    TEST_ASSERT_EQUAL_STRING("Board: I2C (last seen)", s.boardLabel().c_str());
+    s.onMsg(msg("BP1|HB"), 20000);
+    TEST_ASSERT_EQUAL_STRING("Board: I2C", s.boardLabel().c_str());
+}
+
 void test_adapter_screen_then_mode_change_goes_to_overview() {
     ScreenState s;
     s.onMsg(msg("BP1|MODE|HIZ"), 0);
@@ -345,6 +357,7 @@ int main(int, char**) {
     RUN_TEST(test_overview_drops_unused_loom_wires_when_pins_are_off_it);
     RUN_TEST(test_adapter_screen_then_mode_change_goes_to_overview);
     RUN_TEST(test_show_overview_from_pick);
+    RUN_TEST(test_board_label_says_last_seen_when_unlinked);
     RUN_TEST(test_hiz_pending_can_be_left);
     RUN_TEST(test_wired_rows_light_the_guide_pins);
     RUN_TEST(test_wired_board_status);

@@ -146,6 +146,11 @@ std::string ScreenState::boardStatus() const {
     return "Board: " + mode + " - set " + want + " on the Bit Pirate";
 }
 
+std::string ScreenState::boardLabel() const {
+    if (mode.empty()) return "Board";
+    return "Board: " + mode + (isLinked ? "" : " (last seen)");
+}
+
 size_t ScreenState::overviewPages() const {
     size_t n = overviewRows().size();
     return n == 0 ? 1 : (n + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE;

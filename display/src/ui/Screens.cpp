@@ -109,8 +109,8 @@ void drawPick(lv_obj_t* scr) {
         lv_obj_set_pos(b, MARGIN + (i % 2) * (bw + 8), BAR + 6 + (i / 2) * (bh + 7));
         ++i;
     }
-    std::string board = st->boardMode().empty() ? "Board" : "Board: " + st->boardMode();
-    lv_obj_t* b = button(scr, board.c_str(), bw, bh, 0x1B5E20, onBoard, nullptr);
+    const bool stale = !st->boardMode().empty() && !st->linked();
+    lv_obj_t* b = button(scr, st->boardLabel().c_str(), bw, bh, stale ? BUTTON : 0x1B5E20, onBoard, nullptr);
     lv_obj_set_pos(b, MARGIN + (i % 2) * (bw + 8), BAR + 6 + (i / 2) * (bh + 7));
 }
 
@@ -147,7 +147,7 @@ void drawGuide(lv_obj_t* scr) {
 }
 
 void drawOverview(lv_obj_t* scr) {
-    std::string title = st->boardMode().empty() ? "Board: no mode yet" : "Board: " + st->boardMode();
+    std::string title = st->boardMode().empty() ? "Board: no mode yet" : st->boardLabel();
     if (st->overviewPages() > 1)
         title += " (" + std::to_string(st->overviewPage() + 1) + "/" + std::to_string(st->overviewPages()) + ")";
     topBar(scr, title, true);

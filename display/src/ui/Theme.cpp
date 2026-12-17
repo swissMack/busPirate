@@ -74,7 +74,16 @@ lv_obj_t* button(lv_obj_t* parent, const char* text, lv_coord_t w, lv_coord_t h,
     lv_obj_set_style_bg_color(b, lv_color_hex(colour), 0);
     lv_obj_set_style_radius(b, 6, 0);
     lv_obj_add_event_cb(b, onClick, LV_EVENT_CLICKED, userData);
-    lv_obj_t* l = label(b, text, &lv_font_montserrat_20, TEXT);
+    // Font 20, or 16 on two centred lines when the text is wider than the button.
+    lv_point_t size;
+    lv_txt_get_size(&size, text, &lv_font_montserrat_20, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const bool wide = size.x > w - 12;
+    lv_obj_t* l = label(b, text, wide ? &lv_font_montserrat_16 : &lv_font_montserrat_20, TEXT);
+    if (wide) {
+        lv_obj_set_width(l, w - 12);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    }
     lv_obj_center(l);
     return b;
 }

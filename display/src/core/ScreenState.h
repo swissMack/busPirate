@@ -57,6 +57,9 @@ public:
     // Wired: "Board: no Bit Pirate", "Board: I2C - matches",
     // "Board: HIZ - set I2C on the Bit Pirate"…
     std::string boardStatus() const;
+    // Pick's button and the board page's title: "Board", "Board: I2C", or
+    // "Board: I2C (last seen)" while the link is down.
+    std::string boardLabel() const;
     size_t overviewPage() const { return page; }
     size_t overviewPages() const;
 
