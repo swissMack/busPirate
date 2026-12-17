@@ -121,7 +121,7 @@ void drawOverview(lv_obj_t* scr) {
         // GND and VOUT are always wired; an IO is dimmed when the mode does not use it.
         bool used = !r.signal.empty() || (r.wire && r.wire->gpio < 0);
         lv_obj_t* band = wireBand(scr, r.wire, io.c_str(), r.signal.c_str(), used, bw, bh,
-                                  &lv_font_montserrat_16);
+                                  &lv_font_montserrat_16, false);
         lv_obj_set_pos(band, MARGIN + (i / 5) * (bw + 8), BAR + 4 + (i % 5) * (bh + 7));
     }
 }
@@ -135,7 +135,7 @@ void drawWired(lv_obj_t* scr) {
         const auto& r = rows[i];
         bool used = !r.signal.empty();
         lv_obj_t* band = wireBand(scr, r.wire, r.wire->io, r.signal.c_str(), used, bw, bh,
-                                  &lv_font_montserrat_16);
+                                  &lv_font_montserrat_16, false);
         lv_obj_set_pos(band, MARGIN + (i / 5) * (bw + 8), BAR + 4 + (i % 5) * (bh + 5));
     }
     std::string status = st->boardStatus();

@@ -1,3 +1,4 @@
+#include <string>
 #include "ui/Theme.h"
 
 #include <string.h>
@@ -20,7 +21,7 @@ lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint3
 
 lv_obj_t* wireBand(lv_obj_t* parent, const wiring::LoomWire* wire, const char* io,
                    const char* signal, bool used, lv_coord_t w, lv_coord_t h,
-                   const lv_font_t* font) {
+                   const lv_font_t* font, bool colourName) {
     lv_obj_t* band = lv_obj_create(parent);
     lv_obj_set_size(band, w, h);
     lv_obj_clear_flag(band, LV_OBJ_FLAG_SCROLLABLE);
@@ -42,12 +43,24 @@ lv_obj_t* wireBand(lv_obj_t* parent, const wiring::LoomWire* wire, const char* i
     }
     if (!used) lv_obj_set_style_opa(band, LV_OPA_30, 0);
 
-    lv_obj_t* left = label(band, "", font, text);
-    if (used && signal && *signal) lv_label_set_text_fmt(left, "%s  %s", io, signal);
-    else lv_label_set_text(left, io);
+    std::string leftText = io;
+    if (used && signal && *signal) leftText += std::string("  ") + signal;
+    const lv_coord_t inner = w - 16;  // pad_left + pad_right
+    lv_point_t ls, rs{0, 0};
+    lv_txt_get_size(&ls, leftText.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (wire)
+        lv_txt_get_size(&rs, wire->colour.name, &lv_font_montserrat_14, 0, 0, LV_COORD_MAX,
+                        LV_TEXT_FLAG_NONE);
+    // The colour name only when both fit: the fill already shows the colour,
+    // and the guide page names it in full.
+    const bool showColour = colourName && wire && ls.x + 6 + rs.x <= inner;
+
+    lv_obj_t* left = label(band, leftText.c_str(), font, text);
+    lv_obj_set_width(left, showColour ? inner - rs.x - 6 : inner);
+    lv_label_set_long_mode(left, LV_LABEL_LONG_DOT);
     lv_obj_align(left, LV_ALIGN_LEFT_MID, 0, 0);
 
-    if (wire) {
+    if (showColour) {
         lv_obj_t* right = label(band, wire->colour.name, &lv_font_montserrat_14, text);
         lv_obj_align(right, LV_ALIGN_RIGHT_MID, 0, 0);
     }
