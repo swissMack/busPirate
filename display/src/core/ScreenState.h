@@ -3,7 +3,8 @@
 // What the touch screen shows, driven by link messages, taps and time.
 // Rules (spec + plan rulings):
 // - Starts on Pick. Picking a mode walks its guide (GND first); after the
-//   last step comes the Overview.
+//   last step comes Wired: that guide's pins on the loom, plus a line
+//   comparing it with the board's live mode (owner, 2026-12-17).
 // - The Overview shows the board's live pins on all 10 loom wires, plus any
 //   pin off the loom, 10 rows a page.
 // - When the board's mode changes, the board wins: the screen goes to the
@@ -22,7 +23,7 @@
 
 namespace core {
 
-enum class Screen { Pick, Guide, Overview, HizPending, HizDone, Adapter };
+enum class Screen { Pick, Guide, Overview, HizPending, HizDone, Adapter, Wired };
 
 constexpr uint32_t LINK_TIMEOUT_MS = 12000;
 constexpr size_t ROWS_PER_PAGE = 10;
@@ -33,6 +34,7 @@ public:
     void tick(uint32_t nowMs);
 
     void showPick();
+    void showOverview();  // the board's live pins, page 1
     // Start the guide for a firmware mode name ("I2C", "1WIRE"…); ignored
     // when the mode has no guide.
     void pickMode(const char* mode);
@@ -50,6 +52,11 @@ public:
     const std::string& boardMode() const { return mode; }
     const std::vector<PinRow>& pins() const { return livePins; }
     std::vector<PinRow> overviewRows() const;
+    // Wired: the 10 loom wires, each with the guide's target for it ("" if unused).
+    std::vector<PinRow> wiredRows() const;
+    // Wired: "Board: no Bit Pirate", "Board: I2C - matches",
+    // "Board: HIZ - set I2C on the Bit Pirate"…
+    std::string boardStatus() const;
     size_t overviewPage() const { return page; }
     size_t overviewPages() const;
 

@@ -110,7 +110,43 @@ void test_guide_steps_from_tables() {
         TEST_ASSERT_EQUAL(i, s.guideStep());
     }
     s.next();
-    TEST_ASSERT_TRUE(s.screen() == Screen::Overview);
+    TEST_ASSERT_TRUE(s.screen() == Screen::Wired);  // the guide's own wiring, not the board's
+    s.back();
+    TEST_ASSERT_TRUE(s.screen() == Screen::Guide);
+    TEST_ASSERT_EQUAL(count - 1, s.guideStep());
+}
+
+static void finishGuide(ScreenState& s, const char* mode) {
+    s.pickMode(mode);
+    for (size_t i = 0; i < s.guide()->count; ++i) s.next();
+}
+
+void test_wired_rows_light_the_guide_pins() {
+    ScreenState s;  // no Bit Pirate at all
+    finishGuide(s, "I2C");
+    auto rows = s.wiredRows();
+    TEST_ASSERT_EQUAL(10, rows.size());
+    TEST_ASSERT_EQUAL_STRING("IO0", rows[0].wire->io);
+    TEST_ASSERT_EQUAL_STRING("SDA", rows[0].signal.c_str());
+    TEST_ASSERT_EQUAL_STRING("SCL", rows[1].signal.c_str());
+    TEST_ASSERT_EQUAL_STRING("", rows[2].signal.c_str());  // IO2 unused
+    TEST_ASSERT_EQUAL_STRING("GND", rows[8].signal.c_str());
+    TEST_ASSERT_EQUAL_STRING("VCC", rows[9].signal.c_str());
+}
+
+void test_wired_board_status() {
+    ScreenState s;
+    finishGuide(s, "I2C");
+    TEST_ASSERT_EQUAL_STRING("Board: no Bit Pirate", s.boardStatus().c_str());
+    s.onMsg(msg("BP1|MODE|HIZ"), 0);  // no change of screen: HIZ is not a mode change
+    TEST_ASSERT_TRUE(s.screen() == Screen::Wired);
+    TEST_ASSERT_EQUAL_STRING("Board: HIZ - set I2C on the Bit Pirate", s.boardStatus().c_str());
+    ScreenState t;
+    t.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);
+    finishGuide(t, "I2C");
+    TEST_ASSERT_EQUAL_STRING("Board: I2C - matches", t.boardStatus().c_str());
+    finishGuide(t, "1WIRE");
+    TEST_ASSERT_EQUAL_STRING("Board: I2C - set 1-Wire on the Bit Pirate", t.boardStatus().c_str());
 }
 
 void test_back_from_first_step_returns_to_pick() {
@@ -151,6 +187,18 @@ void test_hiz_from_every_screen() {
         s.back();
         TEST_ASSERT_TRUE(s.screen() == Screen::Pick);
     }
+}
+
+void test_hiz_pending_can_be_left() {
+    ScreenState s;  // no Bit Pirate answering: Back must still leave the screen
+    TEST_ASSERT_TRUE(s.tapHiz());
+    s.back();
+    TEST_ASSERT_TRUE(s.screen() == Screen::Pick);
+    s.onMsg(msg("BP1|MODE|HIZ"), 20);  // a late HIZ does not pull the owner away
+    TEST_ASSERT_TRUE(s.screen() == Screen::Pick);
+    TEST_ASSERT_TRUE(s.tapHiz());
+    s.next();  // swipe left is ignored while waiting
+    TEST_ASSERT_TRUE(s.screen() == Screen::HizPending);
 }
 
 void test_link_lost_after_12s() {
@@ -199,6 +247,15 @@ void test_adapter_screen_then_mode_change_goes_to_overview() {
     TEST_ASSERT_TRUE(s.screen() == Screen::Overview);
 }
 
+void test_show_overview_from_pick() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);
+    s.showPick();
+    s.showOverview();
+    TEST_ASSERT_TRUE(s.screen() == Screen::Overview);
+    TEST_ASSERT_EQUAL(0, s.overviewPage());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_parser_mode_line);
@@ -219,5 +276,9 @@ int main(int, char**) {
     RUN_TEST(test_overview_lists_all_ten_loom_wires);
     RUN_TEST(test_overview_pages_long_lists);
     RUN_TEST(test_adapter_screen_then_mode_change_goes_to_overview);
+    RUN_TEST(test_show_overview_from_pick);
+    RUN_TEST(test_hiz_pending_can_be_left);
+    RUN_TEST(test_wired_rows_light_the_guide_pins);
+    RUN_TEST(test_wired_board_status);
     return UNITY_END();
 }

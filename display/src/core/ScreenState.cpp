@@ -44,6 +44,11 @@ void ScreenState::showPick() {
     activeGuide = nullptr;
 }
 
+void ScreenState::showOverview() {
+    current = Screen::Overview;
+    page = 0;
+}
+
 void ScreenState::pickMode(const char* wanted) {
     for (const auto& g : wiring::GUIDES) {
         if (std::strcmp(g.mode, wanted) == 0) {
@@ -59,7 +64,7 @@ void ScreenState::next() {
     switch (current) {
         case Screen::Guide:
             if (stepIndex + 1 < activeGuide->count) ++stepIndex;
-            else { current = Screen::Overview; page = 0; }
+            else current = Screen::Wired;
             break;
         case Screen::Overview:
             if (page + 1 < overviewPages()) ++page;
@@ -82,6 +87,10 @@ void ScreenState::back() {
         case Screen::Overview:
             if (page > 0) --page;
             break;
+        case Screen::Wired:
+            current = Screen::Guide;  // back to the last step
+            break;
+        case Screen::HizPending:  // no answer yet (or no Bit Pirate): let the owner leave
         case Screen::HizDone:
         case Screen::Adapter:
             showPick();
@@ -111,6 +120,25 @@ std::vector<PinRow> ScreenState::overviewRows() const {
     for (const auto& p : livePins)
         if (p.wire == nullptr) rows.push_back(p);
     return rows;
+}
+
+std::vector<PinRow> ScreenState::wiredRows() const {
+    std::vector<PinRow> rows;
+    for (const auto& w : wiring::LOOM) {
+        std::string signal;
+        for (uint8_t i = 0; activeGuide && i < activeGuide->count; ++i)
+            if (std::string(activeGuide->steps[i].io) == w.io) signal = activeGuide->steps[i].target;
+        rows.push_back({signal, w.gpio, &w});
+    }
+    return rows;
+}
+
+std::string ScreenState::boardStatus() const {
+    if (!isLinked) return "Board: no Bit Pirate";
+    if (mode.empty()) return "Board: no mode yet";
+    if (activeGuide && mode == activeGuide->mode) return "Board: " + mode + " - matches";
+    std::string want = activeGuide ? activeGuide->title : "";
+    return "Board: " + mode + " - set " + want + " on the Bit Pirate";
 }
 
 size_t ScreenState::overviewPages() const {
