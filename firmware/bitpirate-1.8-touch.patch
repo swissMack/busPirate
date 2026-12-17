@@ -307,7 +307,7 @@ index 42ddd9ed..a3e102a3 100644
      // plain LED view.
      OledView oledView{OLED_SDA_PIN, OLED_SCL_PIN};
 diff --git a/src/Dispatchers/ActionDispatcher.cpp b/src/Dispatchers/ActionDispatcher.cpp
-index 207a5bf3..230c9839 100644
+index 207a5bf3..e131d646 100644
 --- a/src/Dispatchers/ActionDispatcher.cpp
 +++ b/src/Dispatchers/ActionDispatcher.cpp
 @@ -1,4 +1,5 @@
@@ -316,7 +316,7 @@ index 207a5bf3..230c9839 100644
  
  /*
  Constructor
-@@ -29,7 +30,16 @@ void ActionDispatcher::setup(TerminalTypeEnum terminalType, std::string terminal
+@@ -29,7 +30,23 @@ void ActionDispatcher::setup(TerminalTypeEnum terminalType, std::string terminal
  Run loop
  */
  void ActionDispatcher::run() {
@@ -328,6 +328,13 @@ index 207a5bf3..230c9839 100644
      while (true) {
 +        if (RemoteHizRequest::take()) {
 +            provider.getTerminalView().println("");
++            if (state.getCurrentMode() == ModeEnum::DIO) {
++                // Stop levels, PWM and servos DIO left on the loom.
++                for (uint8_t pin : RemoteHizRequest::DOCK_GPIOS) {
++                    provider.getPinService().detachSignal(pin);
++                    provider.getPinService().setInput(pin);
++                }
++            }
 +            setCurrentMode(ModeEnum::HIZ);
 +        }
          const auto mode =
@@ -368,13 +375,14 @@ index bc65ecc2..710d1bdc 100644
      ITerminalView& terminalView;
 diff --git a/src/States/RemoteHizRequest.h b/src/States/RemoteHizRequest.h
 new file mode 100644
-index 00000000..01b60924
+index 00000000..4c341d1e
 --- /dev/null
 +++ b/src/States/RemoteHizRequest.h
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,26 @@
 +#pragma once
 +
 +#include <atomic>
++#include <cstdint>
 +
 +// A HiZ tapped on the touch screen, waiting for the command loop: the link
 +// task posts it, ActionDispatcher::run() takes it between command lines.
@@ -382,6 +390,11 @@ index 00000000..01b60924
 +// never post, so the check costs one atomic load.
 +class RemoteHizRequest {
 +public:
++    // The Bus Pirate 6 loom on the Dock, IO0-IO7 (busPirate
++    // boards/bitpirate_modes.DOCK_GPIOS). Leaving DIO resets nothing, so a
++    // HiZ from the screen resets these, as the app's HiZ does.
++    static constexpr uint8_t DOCK_GPIOS[8] = {13, 12, 11, 10, 18, 17, 16, 15};
++
 +    static void post() { flag().store(true); }
 +    static bool pending() { return flag().load(); }
 +    static bool take() { return flag().exchange(false); }
@@ -534,10 +547,10 @@ index 274491b7..65e293cc 100644
  }
 diff --git a/test/States/test_RemoteHizRequest.cpp b/test/States/test_RemoteHizRequest.cpp
 new file mode 100644
-index 00000000..d26d328c
+index 00000000..9811a36a
 --- /dev/null
 +++ b/test/States/test_RemoteHizRequest.cpp
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,28 @@
 +#include <unity.h>
 +
 +#include "States/RemoteHizRequest.h"
@@ -554,11 +567,17 @@ index 00000000..d26d328c
 +    TEST_ASSERT_FALSE(RemoteHizRequest::take());
 +}
 +
++void test_dock_gpios_are_the_loom() {
++    const uint8_t expected[8] = {13, 12, 11, 10, 18, 17, 16, 15};
++    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, RemoteHizRequest::DOCK_GPIOS, 8);
++}
++
 +}  // namespace remote_hiz_tests
 +
 +void runRemoteHizRequestTests() {
 +    using namespace remote_hiz_tests;
 +    RUN_TEST(test_a_request_is_taken_once);
++    RUN_TEST(test_dock_gpios_are_the_loom);
 +}
 diff --git a/test/Transformers/test_RemoteLinkTransformer.cpp b/test/Transformers/test_RemoteLinkTransformer.cpp
 new file mode 100644

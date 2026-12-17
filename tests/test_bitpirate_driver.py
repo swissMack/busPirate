@@ -135,6 +135,21 @@ def test_screen_hiz_drops_mode_and_next_action_reenters(bp, fake):
     assert bp.i2c().scan() == [0x50, 0x68]
 
 
+def test_screen_hiz_while_busy_drops_mode_once(bp, fake):
+    i2c = bp.i2c()
+    fake.screen_hiz_during_next_command()  # tapped while the scan runs
+    with pytest.raises(HizFromScreenError):
+        i2c.scan()  # its reply already ends in HIZ>
+    assert bp.mode is None
+    assert bp.i2c().scan() == [0x50, 0x68]  # not stuck
+
+
+def test_a_mode_change_to_hiz_is_not_a_screen_hiz(bp, fake):
+    bp.i2c().close()
+    bp.hiz()  # "m hiz" ends in HIZ> on purpose
+    assert bp.mode is None
+
+
 def test_screen_hiz_idle_in_hiz_is_harmless(bp, fake):
     fake.screen_hiz()
     bp.hiz()  # runs normally

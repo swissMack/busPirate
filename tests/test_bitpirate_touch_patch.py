@@ -58,3 +58,15 @@ def test_patch_files():
         "test/Transformers/test_RemoteLinkTransformer.cpp",
         "test/test_main.cpp",
     }
+
+
+def test_screen_hiz_resets_the_dock_pins_dio_may_drive():
+    # Leaving DIO resets nothing in the firmware, so a HiZ from the screen
+    # must reset the same pins the app's HiZ does (bitpirate_modes.DIO.release).
+    from buspirate.boards.bitpirate_modes import DOCK_GPIOS
+
+    added = "\n".join(_lines("+"))
+    found = re.search(r"DOCK_GPIOS\[\d+\] = \{([^}]*)\}", added)
+    assert found is not None
+    assert tuple(int(n) for n in found.group(1).split(",")) == DOCK_GPIOS
+    assert "ModeEnum::DIO" in added and "detachSignal" in added

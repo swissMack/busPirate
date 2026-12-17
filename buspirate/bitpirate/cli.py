@@ -128,6 +128,12 @@ class Reply:
         return "\n".join(self.lines)
 
 
+def _is_mode_change(line: str) -> bool:
+    """``m i2c``, ``mode``, ``m hiz``…: a line that may leave the mode on purpose."""
+    words = line.split()
+    return bool(words) and words[0].lower() in ("m", "mode")
+
+
 class CliTransport:
     """Sends command lines to a Bit Pirate and collects what comes back.
 
@@ -177,9 +183,14 @@ class CliTransport:
             answers or {}, timeout or self.timeout, list(picks or [])
         )
         lines = screen_lines(raw)
+        before = self.mode
         self.mode = _PROMPT.match(lines.pop()).group(1)
         if lines and lines[0].endswith(line):
             lines.pop(0)  # the echo of what was typed
+        if before not in (None, "", "HIZ") and self.mode == "HIZ" and not _is_mode_change(line):
+            # HiZ tapped on the touch screen while this command ran: the
+            # firmware applied it before printing this prompt.
+            self._screen_hiz()
         return Reply(lines=lines, mode=self.mode, questions=questions)
 
     def _check_screen_hiz(self) -> None:
@@ -205,6 +216,10 @@ class CliTransport:
         if "HIZ> " not in waiting.decode("utf-8", "replace"):
             return
         self.mode = "HIZ"
+        self._screen_hiz()
+
+    def _screen_hiz(self) -> None:
+        """Drop the device's open mode and fail this action once."""
         on_hiz = getattr(self.link, "_on_screen_hiz", None)
         if on_hiz is not None:
             on_hiz()

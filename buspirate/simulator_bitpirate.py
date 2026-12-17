@@ -187,6 +187,12 @@ class FakeBitPirateSerial(ModesMixin):
         self.mode = "HIZ"
         self._emit("\r\nHIZ> ")
 
+    def screen_hiz_during_next_command(self) -> None:
+        """HiZ is tapped while the next command runs: the touch build applies
+        it when the command ends, before its prompt, so that reply ends in
+        ``HIZ> `` (ActionDispatcher::run)."""
+        self._hiz_after_command = True
+
     def _emit(self, text: str) -> None:
         self._out += text.encode("utf-8")
 
@@ -225,6 +231,9 @@ class FakeBitPirateSerial(ModesMixin):
             self._println()
             line, self._line = self._line, ""
             self._run(line)
+            if getattr(self, "_hiz_after_command", False) and line.strip():
+                self._hiz_after_command = False
+                self.mode = "HIZ"
             if self._state == "prompt":
                 self._prompt()
         elif char.isprintable() and len(self._line) < 512:
