@@ -329,6 +329,75 @@ view, text the right way up, mode changes stay quick with the OLED
 unplugged, and the display recovers after a replug and after being plugged
 in late. 1-Wire and LED screens are covered by the native tests only.
 
+### Touch screen (second version, local patch)
+
+The second Bit Pirate version uses a **Waveshare ESP32-S3-Touch-LCD-2**
+(2" 240x320 touch screen with its own ESP32-S3) instead of the OLED. It
+shows the wiring in the Bus Pirate 6 loom colours, walks you through each
+guide wire by wire (I2C, SPI, UART, 1-Wire, LED strip), shows the board's
+live pins, and has a red **HiZ** button that releases every pin. It turns
+with the board (all four ways). The screen runs its own firmware from this
+repo's `display/`; the Bit Pirate only sends it short text lines.
+
+Both versions run on the same DevKit and Dock: flash one firmware or the
+other. The touch build uses the OLED's GPIO 8/9, so fit one screen only.
+
+**What the screen does not do.** It never changes the Bit Pirate's mode:
+pick the mode in the app or the terminal as before, and the screen follows.
+A mode without a wiring guide (JTAG, CAN…) shows on the green **Board**
+button only. While the link is down the button reads "(last seen)".
+
+**HiZ from the screen.** Tapping HiZ releases the pins at once when the
+board is idle, or as soon as the running command ends. The app notices on
+its next action, which stops with "Bit Pirate set to HiZ from its screen.
+Run the action again."; the action after that works as usual.
+
+**Wiring.** Three wires, both boards on their own USB-C power. The screen
+pins are named by their **printed label** on its right-hand header:
+
+| Screen (printed) | | DevKit pin |
+|---|---|---|
+| `G` | ↔ | GND (G) |
+| `RX` | ← | GPIO 8 |
+| `TX` | → | GPIO 9 |
+
+**Never connect 5V or 3V3 between the boards.** Picture:
+[bitpirate-touch-link-wiring.svg](bitpirate-touch-link-wiring.svg); the
+screen's pins and checklist: [bitpirate-touch-display-board.md](bitpirate-touch-display-board.md).
+
+**Installing the Bit Pirate side.** Apply it after the OLED patch, and
+build the touch env:
+
+```sh
+git apply /path/to/busPirate/firmware/bitpirate-1.8-mode-led.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-dock-pins.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-webui-start.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-lcd.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-bridge-raw.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-oled.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-touch.patch
+pio run -e s3-devkit-touch
+```
+
+Flash the app only, as for the LCD. `pio run -e s3-devkit-n16-r8` still
+builds the OLED version from the same tree.
+
+**Installing the screen side.** From this repo, with the screen on USB-C:
+
+```sh
+cd display && pio run -e waveshare-lcd2 -t upload
+```
+
+Back up the factory firmware first if you want it back (16 MB read with
+`esptool read_flash`). Without a Bit Pirate, `scripts/display_sim.py` plays
+one from the Mac over the screen's USB port.
+
+**Verified so far.** The screen, on its own with the Mac simulator,
+2026-12-17: every guide, the board page for each mode, HiZ, link loss and
+garbage on the line, rotation. The Bit Pirate side is covered by native
+tests and both builds compile; the check with the DevKit wired to the
+screen is still to do.
+
 ## How it differs from a Bus Pirate
 
 | | Bus Pirate v3 / v4 | ESP32 Bit Pirate |
