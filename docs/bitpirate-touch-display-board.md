@@ -88,7 +88,7 @@ screen from the Mac with the simulator on its USB port:
 | `mode UART` | IO4 TX, IO5 RX | pass |
 | `mode 1WIRE` | IO0 DATA | pass |
 | `mode LED` | IO7 DATA; IO6 (CLOCK, unused by WS2812) stays grey | pass |
-| `mode JTAG` | one page: GND, VOUT, GPIO 1/3/5/7 SCAN | pass |
+| `mode JTAG` | one page: GND, VOUT, GPIO 4/5/6/7 SCAN (checked with stock pins 1/3/5/7) | pass |
 | every guide, by tap and by swipe | walk all steps, end on "<mode> wiring" | pass |
 | HiZ on Board, Pick and a guide step | simulator prints `<- BP1|HIZ`; back leaves "HiZ requested" | pass |
 | `mode HIZ` after a HiZ tap | "HiZ - pins released" | pass |

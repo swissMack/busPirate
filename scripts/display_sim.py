@@ -30,7 +30,8 @@ import time
 
 # The Dock's defaults (docs/bitpirate.md, "dock-pins"), in the order and
 # wording of the firmware's PinoutTransformer. LED's pins are the ones the
-# app sets (IO7 data); JTAG and CAN are stock firmware defaults, off the loom.
+# app sets (IO7 data); JTAG and CAN are the s3-devkit-n16-r8 / s3-devkit-touch
+# defaults (JTAG_SCAN_PINS "4, 5, 6, 7, 15", CAN 4-7), off the loom.
 MODES: dict[str, list[str]] = {
     "I2C": ["SDA GPIO 13", "SCL GPIO 12"],
     "SPI": ["MOSI GPIO 15", "MISO GPIO 18", "SCLK GPIO 16", "CS GPIO 17"],
@@ -38,8 +39,8 @@ MODES: dict[str, list[str]] = {
     "1WIRE": ["DATA GPIO 13"],
     "LED": ["DATA GPIO 15", "CLOCK GPIO 16"],
     # The firmware lists at most four scan pins, the fourth with " ...".
-    "JTAG": ["SCAN GPIO 1", "SCAN GPIO 3", "SCAN GPIO 5", "SCAN GPIO 7 ..."],
-    "CAN": ["CS GPIO 1", "SCK GPIO 0", "SI GPIO 2", "SO GPIO 3"],
+    "JTAG": ["SCAN GPIO 4", "SCAN GPIO 5", "SCAN GPIO 6", "SCAN GPIO 7 ..."],
+    "CAN": ["CS GPIO 4", "SCK GPIO 5", "SI GPIO 6", "SO GPIO 7"],
     "HIZ": [],
 }
 

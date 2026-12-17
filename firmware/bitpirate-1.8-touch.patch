@@ -1,0 +1,674 @@
+diff --git a/platformio.ini b/platformio.ini
+index ea301e3f..1ccb9382 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -611,6 +611,95 @@ build_flags =
+   -DJTAG_SCAN_PINS="\"4, 5, 6, 7, 15\""
+ 
+ 
++; =========================================================
++; ESP32-S3 DevKit N16 R8 with the touch screen (busPirate display/)
++; =========================================================
++[env:s3-devkit-touch]
++board = esp32-s3-devkitc1-n16r8
++board_build.partitions = partitions/app4M_spiffs_12M_16MB.csv
++lib_deps =
++  crankyoldgit/IRremoteESP8266 @ ^2.9.0
++  ${env.lib_deps}
++build_flags =
++  -D BOARD_HAS_PSRAM=1
++  ${env.build_flags}
++
++  -DDEVICE_S3DEVKIT
++
++  ; --- Pin in use ---
++  -DPROTECTED_PINS="\"3, 8, 9, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 45, 46, 48\""
++
++  ; --- Waveshare ESP32-S3-Touch-LCD-2 link (UART0, 115200 8N1) ---
++  ; GPIO 8 TX -> screen pin printed RX, GPIO 9 RX <- screen pin printed TX,
++  ; plus GND. Never 3V3/5V between the boards. Same GPIOs as the OLED build.
++  -DREMOTE_TX_PIN=8
++  -DREMOTE_RX_PIN=9
++
++  ; --- Builtin LED ---
++  -DLED_PIN=48
++  -DLED_TYPE_RGB=true
++
++  ; --- OneWire ---
++  ; 1-Wire on loom IO0 (GPIO13), as on a Bus Pirate 6.
++  -DONEWIRE_PIN=13
++
++  ; --- UART ---
++  -DUART_BAUD=9600
++  -DUART_RX_PIN=17 -DUART_TX_PIN=18
++
++  ; --- HDUART ---
++  -DHDUART_BAUD=9600
++  -DHDUART_PIN=17
++
++  ; --- I2C ---
++  ; Bus Pirate 6 loom on the Bit Pirate Dock (VOUT on VIO): SDA loom IO0 = GPIO13,
++  ; SCL loom IO1 = GPIO12. GPIO 6/7 are not on the Dock's header.
++  -DI2C_SCL_PIN=12 -DI2C_SDA_PIN=13
++  -DI2C_FREQ=100000
++
++  ; --- SPI ---
++  ; As on a Bus Pirate 6: MISO loom IO4 = GPIO18, CS IO5 = GPIO17,
++  ; CLK IO6 = GPIO16, MOSI IO7 = GPIO15.
++  -DSPI_CS_PIN=17 -DSPI_CLK_PIN=16 -DSPI_MISO_PIN=18 -DSPI_MOSI_PIN=15
++
++  ; --- LoRa SX1262 ---
++  -DLORA_SCK_PIN=12 -DLORA_MISO_PIN=11 -DLORA_MOSI_PIN=13 -DLORA_CS_PIN=10
++  -DLORA_RST_PIN=4 -DLORA_BUSY_PIN=5 -DLORA_DIO1_PIN=6
++
++  ; --- Infrared ---
++  -DIR_TX_PIN=4 -DIR_RX_PIN=5
++
++  ; --- LED ---
++  -DLED_DATA_PIN=15 -DLED_CLOCK_PIN=16
++
++  ; --- TwoWire ---
++  -DTWOWIRE_CLK_PIN=12 -DTWOWIRE_IO_PIN=11 -DTWOWIRE_RST_PIN=14
++
++  ; --- ThreeWire ---
++  -DTHREEWIRE_CS_PIN=10 -DTHREEWIRE_SK_PIN=12 -DTHREEWIRE_DI_PIN=13 -DTHREEWIRE_DO_PIN=11
++
++  ; --- I2S ---
++  -DI2S_BCLK_PIN=42 -DI2S_LRCK_PIN=41 -DI2S_DATA_PIN=2
++  -DI2S_SAMPLE_RATE=16000
++  -DI2S_BITS=16
++
++  ; --- CAN ---
++  -DCAN_CS_PIN=4 -DCAN_SCK_PIN=5 -DCAN_SI_PIN=6 -DCAN_SO_PIN=7
++  -DCAN_KBPS=125
++
++  ; --- ETHERNET (W5500) ---
++  -DETHERNET_CS_PIN=4 -DETHERNET_CLK_PIN=5 -DETHERNET_MISO_PIN=6 -DETHERNET_MOSI_PIN=7 -DETHERNET_IRQ_PIN=15
++
++  ; --- SUBGHZ ---
++  -DSUBGHZ_CS_PIN=4 -DSUBGHZ_SCK_PIN=5 -DSUBGHZ_SI_PIN=6 -DSUBGHZ_SO_PIN=7 -DSUBGHZ_GDO_PIN=15
++
++  ; --- RF24 ---
++  -DRF24_CSN_PIN=4 -DRF24_CE_PIN=15 -DRF24_SCK_PIN=5 -DRF24_MISO_PIN=7 -DRF24_MOSI_PIN=6
++
++  ; --- JTAG ---
++  -DJTAG_SCAN_PINS="\"4, 5, 6, 7, 15\""
++
++
+ ; =========================================================
+ ; ESP32-S3 SuperMini (ESP32-S3FH4R2)
+ ; =========================================================
+diff --git a/src/Boards/Common/Views/RemoteView.cpp b/src/Boards/Common/Views/RemoteView.cpp
+new file mode 100644
+index 00000000..eb2e8a90
+--- /dev/null
++++ b/src/Boards/Common/Views/RemoteView.cpp
+@@ -0,0 +1,124 @@
++#include "RemoteView.h"
++
++#include <Arduino.h>
++
++#include "States/GlobalState.h"
++#include "States/RemoteHizRequest.h"
++#include "Transformers/RemoteLinkTransformer.h"
++
++namespace {
++constexpr uint32_t BAUD = 115200;
++constexpr uint32_t PERIOD_MS = 5000;
++constexpr uint32_t POLL_MS = 20;
++constexpr uint32_t TASK_STACK = 3072;
++
++class Lock {
++public:
++    explicit Lock(SemaphoreHandle_t m) : m(m) { xSemaphoreTake(m, portMAX_DELAY); }
++    ~Lock() { xSemaphoreGive(m); }
++private:
++    SemaphoreHandle_t m;
++};
++}
++
++RemoteView::RemoteView(uint8_t tx, uint8_t rx) : tx(tx), rx(rx) {}
++
++void RemoteView::initialize() {
++    // Called twice at boot (board init, then the dispatcher): once is enough.
++    if (initialized) return;
++    initialized = true;
++
++    Serial0.begin(BAUD, SERIAL_8N1, rx, tx);
++    mutex = xSemaphoreCreateMutex();
++    if (mutex == nullptr) return;
++    modeLine = "BP1|MODE|HIZ";
++    connLine = "BP1|CONN|NONE";
++    xTaskCreate(linkTask, "remotelink", TASK_STACK, this, tskIDLE_PRIORITY + 1, &task);
++}
++
++void RemoteView::sendLine(const std::string& line) {
++    Serial0.write(reinterpret_cast<const uint8_t*>(line.data()), line.size());
++    Serial0.write('\n');
++}
++
++void RemoteView::post(const std::string& line) {
++    if (mutex == nullptr) return;
++    Lock lock(mutex);
++    sendLine(line);
++}
++
++void RemoteView::sendAll() {
++    Lock lock(mutex);
++    sendLine(RemoteLinkTransformer::heartbeat());
++    sendLine(connLine);
++    sendLine(modeLine);
++}
++
++void RemoteView::linkTask(void* self) {
++    static_cast<RemoteView*>(self)->linkLoop();
++}
++
++void RemoteView::linkLoop() {
++    std::string line;
++    bool overflow = false;
++    TickType_t lastSent = xTaskGetTickCount();
++    sendAll();
++    for (;;) {
++        while (Serial0.available()) {
++            const char c = static_cast<char>(Serial0.read());
++            if (c == '\n') {
++                if (!overflow) {
++                    switch (RemoteLinkTransformer::parse(line)) {
++                        case RemoteRequest::Hiz:
++                            RemoteHizRequest::post();
++                            break;
++                        case RemoteRequest::Hello:
++                            sendAll();
++                            lastSent = xTaskGetTickCount();
++                            break;
++                        default:
++                            break;
++                    }
++                }
++                line.clear();
++                overflow = false;
++            } else if (line.size() < RemoteLinkTransformer::MAX_LINE) {
++                line += c;
++            } else {
++                overflow = true;  // a line too long is dropped whole
++            }
++        }
++        if (xTaskGetTickCount() - lastSent >= pdMS_TO_TICKS(PERIOD_MS)) {
++            sendAll();
++            lastSent = xTaskGetTickCount();
++        }
++        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
++    }
++}
++
++void RemoteView::welcome(TerminalTypeEnum& terminalType, std::string& terminalInfos) {
++    if (mutex == nullptr) return;
++    const std::string next = RemoteLinkTransformer::conn(terminalType, terminalInfos);
++    {
++        Lock lock(mutex);
++        connLine = next;
++    }
++    post(next);
++}
++
++void RemoteView::show(PinoutConfig& config) {
++    if (mutex == nullptr) return;
++    const std::string next = RemoteLinkTransformer::mode(config);
++    {
++        Lock lock(mutex);
++        modeLine = next;
++    }
++    post(next);
++}
++
++void RemoteView::adapterMode(const std::string& adapterName, const std::string& description,
++                             const std::vector<std::string>& details) {
++    post(RemoteLinkTransformer::adapter(adapterName, description, details));
++}
++
++void RemoteView::clear() {}
+diff --git a/src/Boards/Common/Views/RemoteView.h b/src/Boards/Common/Views/RemoteView.h
+new file mode 100644
+index 00000000..913c2d41
+--- /dev/null
++++ b/src/Boards/Common/Views/RemoteView.h
+@@ -0,0 +1,47 @@
++#pragma once
++
++#include <string>
++#include <vector>
++
++#include "Boards/Common/Views/NoScreenDeviceView.h"
++
++#include <freertos/FreeRTOS.h>
++#include <freertos/semphr.h>
++#include <freertos/task.h>
++
++// The link to the Waveshare touch screen (busPirate repo, display/): text
++// lines on UART0 (Serial0; Serial1 is the UART mode, Serial2 the sniffer)
++// at 115200 8N1 on two GPIOs, GPIO 8 TX / GPIO 9 RX in s3-devkit-touch.
++//
++// show()/welcome()/adapterMode() build the line and post it; a low-priority
++// task sends it, re-sends the mode and connection with a heartbeat every
++// 5 s, and reads the screen: BP1|HELLO asks for everything now, BP1|HIZ is
++// posted to RemoteHizRequest for the command loop. With no screen attached
++// the lines go nowhere and nothing waits on them.
++class RemoteView : public NoScreenDeviceView {
++public:
++    RemoteView(uint8_t tx, uint8_t rx);
++
++    void initialize() override;
++    void welcome(TerminalTypeEnum& terminalType, std::string& terminalInfos) override;
++    void show(PinoutConfig& config) override;
++    void adapterMode(const std::string& adapterName, const std::string& description,
++                     const std::vector<std::string>& details) override;
++    // Deliberately a no-op: the screen keeps the last mode.
++    void clear() override;
++
++private:
++    static void linkTask(void* self);
++    void linkLoop();
++    void post(const std::string& line);   // send now, from the caller's task
++    void sendAll();                       // heartbeat, connection, mode
++    void sendLine(const std::string& line);  // caller holds the mutex
++
++    uint8_t tx;
++    uint8_t rx;
++    bool initialized = false;
++    SemaphoreHandle_t mutex = nullptr;
++    TaskHandle_t task = nullptr;
++    std::string connLine;
++    std::string modeLine;
++};
+diff --git a/src/Boards/S3DevKit/S3DevKitBoard.h b/src/Boards/S3DevKit/S3DevKitBoard.h
+index 42ddd9ed..a3e102a3 100644
+--- a/src/Boards/S3DevKit/S3DevKitBoard.h
++++ b/src/Boards/S3DevKit/S3DevKitBoard.h
+@@ -4,6 +4,7 @@
+ 
+ #include "Boards/Common/Views/RgbLedView.h"
+ #include "Boards/Common/Views/OledView.h"
++#include "Boards/Common/Views/RemoteView.h"
+ #include "Boards/Common/Views/CompositeDeviceView.h"
+ #include "Boards/Common/Inputs/DefaultInput.h"
+ #include "Boards/Common/Serial/BoardHostSerial.h"
+@@ -18,7 +19,11 @@ public:
+ private:
+     BoardHostSerial hostSerial;
+     RgbLedView ledView{LED_PIN};
+-#ifdef OLED_SDA_PIN
++#if defined(REMOTE_TX_PIN)
++    // Link to the Waveshare touch screen on two GPIOs (s3-devkit-touch).
++    RemoteView remoteView{REMOTE_TX_PIN, REMOTE_RX_PIN};
++    CompositeDeviceView deviceView{ledView, remoteView};
++#elif defined(OLED_SDA_PIN)
+     // Status OLED on its own two GPIOs; boards without the flags keep the
+     // plain LED view.
+     OledView oledView{OLED_SDA_PIN, OLED_SCL_PIN};
+diff --git a/src/Dispatchers/ActionDispatcher.cpp b/src/Dispatchers/ActionDispatcher.cpp
+index 207a5bf3..230c9839 100644
+--- a/src/Dispatchers/ActionDispatcher.cpp
++++ b/src/Dispatchers/ActionDispatcher.cpp
+@@ -1,4 +1,5 @@
+ #include "ActionDispatcher.h"
++#include "States/RemoteHizRequest.h"
+ 
+ /*
+ Constructor
+@@ -29,7 +30,16 @@ void ActionDispatcher::setup(TerminalTypeEnum terminalType, std::string terminal
+ Run loop
+ */
+ void ActionDispatcher::run() {
++    // A HiZ tapped on the touch screen ends the wait at the prompt; one
++    // tapped during a command waits for it to finish. Either way it is
++    // applied here, between lines, and the fresh "HIZ> " prompt tells the
++    // app (bitpirate.cli: HizFromScreenError).
++    provider.getCommandLineManager().setInterrupt(RemoteHizRequest::pending);
+     while (true) {
++        if (RemoteHizRequest::take()) {
++            provider.getTerminalView().println("");
++            setCurrentMode(ModeEnum::HIZ);
++        }
+         const auto mode =
+             ModeEnumMapper::toString(state.getCurrentMode());
+ 
+diff --git a/src/Managers/CommandLineManager.cpp b/src/Managers/CommandLineManager.cpp
+index 0a211f92..d22ffa51 100644
+--- a/src/Managers/CommandLineManager.cpp
++++ b/src/Managers/CommandLineManager.cpp
+@@ -28,7 +28,10 @@ std::string CommandLineManager::readCommand(const std::string& mode) {
+     while (true) {
+         deviceInput.readChar(); // to check shutdown request for T-Embeds
+         char c = terminalInput.readChar();
+-        if (c == KEY_NONE) continue;
++        if (c == KEY_NONE) {
++            if (interrupt != nullptr && interrupt()) return "";
++            continue;
++        }
+ 
+         if (handleCardputerEscapeSequence(c, cursorIndex, inputLine, mode)) continue;
+         if (handleEscapeSequence(c, inputLine, cursorIndex, mode)) continue;
+diff --git a/src/Managers/CommandLineManager.h b/src/Managers/CommandLineManager.h
+index bc65ecc2..710d1bdc 100644
+--- a/src/Managers/CommandLineManager.h
++++ b/src/Managers/CommandLineManager.h
+@@ -18,8 +18,12 @@ public:
+ 
+     void waitPress();
+     std::string readCommand(const std::string& mode);
++    // Checked while no key is waiting: when it returns true, readCommand
++    // gives up the line being typed and returns "" (the touch screen's HiZ).
++    void setInterrupt(bool (*check)()) { interrupt = check; }
+ 
+ private:
++    bool (*interrupt)() = nullptr;
+     static constexpr size_t MAX_COMMAND_LENGTH = 512;
+ 
+     ITerminalView& terminalView;
+diff --git a/src/States/RemoteHizRequest.h b/src/States/RemoteHizRequest.h
+new file mode 100644
+index 00000000..01b60924
+--- /dev/null
++++ b/src/States/RemoteHizRequest.h
+@@ -0,0 +1,20 @@
++#pragma once
++
++#include <atomic>
++
++// A HiZ tapped on the touch screen, waiting for the command loop: the link
++// task posts it, ActionDispatcher::run() takes it between command lines.
++// Several taps before it is taken make one HiZ. Builds without the screen
++// never post, so the check costs one atomic load.
++class RemoteHizRequest {
++public:
++    static void post() { flag().store(true); }
++    static bool pending() { return flag().load(); }
++    static bool take() { return flag().exchange(false); }
++
++private:
++    static std::atomic<bool>& flag() {
++        static std::atomic<bool> requested{false};
++        return requested;
++    }
++};
+diff --git a/src/Transformers/RemoteLinkTransformer.cpp b/src/Transformers/RemoteLinkTransformer.cpp
+new file mode 100644
+index 00000000..a5b50e0e
+--- /dev/null
++++ b/src/Transformers/RemoteLinkTransformer.cpp
+@@ -0,0 +1,58 @@
++#include "Transformers/RemoteLinkTransformer.h"
++
++namespace {
++
++// A field may not carry the separator or a line end: '|' becomes '/',
++// control characters are dropped.
++std::string clean(const std::string& field) {
++    std::string out;
++    out.reserve(field.size());
++    for (char c : field) {
++        if (c == '|') out += '/';
++        else if (static_cast<unsigned char>(c) >= 0x20) out += c;
++    }
++    return out;
++}
++
++// prefix + "|field" for each field that still fits in MAX_LINE.
++std::string join(std::string line, const std::vector<std::string>& fields) {
++    for (const auto& f : fields) {
++        const std::string next = "|" + clean(f);
++        if (line.size() + next.size() > RemoteLinkTransformer::MAX_LINE) break;
++        line += next;
++    }
++    return line;
++}
++
++}  // namespace
++
++std::string RemoteLinkTransformer::mode(const PinoutConfig& config) {
++    return join("BP1|MODE|" + clean(config.getMode()), config.getMappings());
++}
++
++std::string RemoteLinkTransformer::conn(TerminalTypeEnum type, const std::string& info) {
++    switch (type) {
++        case TerminalTypeEnum::SerialPort: return "BP1|CONN|USB";
++        case TerminalTypeEnum::WiFiAp:
++        case TerminalTypeEnum::WiFiClient: return join("BP1|CONN|WIFI", {info});
++        case TerminalTypeEnum::Standalone: return "BP1|CONN|STANDALONE";
++        default: return "BP1|CONN|NONE";
++    }
++}
++
++std::string RemoteLinkTransformer::adapter(const std::string& name, const std::string& description,
++                                           const std::vector<std::string>& details) {
++    std::vector<std::string> fields{name, description};
++    fields.insert(fields.end(), details.begin(), details.end());
++    return join("BP1|ADAPTER", fields);
++}
++
++std::string RemoteLinkTransformer::heartbeat() { return "BP1|HB"; }
++
++RemoteRequest RemoteLinkTransformer::parse(const std::string& raw) {
++    std::string line = raw;
++    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
++    if (line == "BP1|HIZ") return RemoteRequest::Hiz;
++    if (line == "BP1|HELLO") return RemoteRequest::Hello;
++    return RemoteRequest::None;
++}
+diff --git a/src/Transformers/RemoteLinkTransformer.h b/src/Transformers/RemoteLinkTransformer.h
+new file mode 100644
+index 00000000..bc0d52be
+--- /dev/null
++++ b/src/Transformers/RemoteLinkTransformer.h
+@@ -0,0 +1,30 @@
++#pragma once
++
++#include <string>
++#include <vector>
++
++#include "Enums/TerminalTypeEnum.h"
++#include "Models/PinoutConfig.h"
++
++// What the screen asked for, from one line it sent.
++enum class RemoteRequest { None, Hello, Hiz };
++
++// Builds and reads the lines of the touch-screen link (busPirate repo,
++// docs/superpowers/plans/2026-12-17-bitpirate-touch-display.md, "Link
++// protocol"): text lines "BP1|<kind>|<field>|...", at most 200 bytes, sent
++// with "\n". Pure: no Arduino, so the native tests cover it.
++class RemoteLinkTransformer {
++public:
++    static constexpr size_t MAX_LINE = 200;
++
++    // "BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12": the PinoutTransformer mappings
++    // as they are; whole mappings are dropped from the end to stay in 200.
++    static std::string mode(const PinoutConfig& config);
++    // "BP1|CONN|USB", "BP1|CONN|WIFI|<ip>"
++    static std::string conn(TerminalTypeEnum type, const std::string& info);
++    // "BP1|ADAPTER|<name>|<description>|<detail>..."
++    static std::string adapter(const std::string& name, const std::string& description,
++                               const std::vector<std::string>& details);
++    static std::string heartbeat();  // "BP1|HB"
++    static RemoteRequest parse(const std::string& line);
++};
+diff --git a/test/Managers/test_CommandLineManager.cpp b/test/Managers/test_CommandLineManager.cpp
+index 274491b7..65e293cc 100644
+--- a/test/Managers/test_CommandLineManager.cpp
++++ b/test/Managers/test_CommandLineManager.cpp
+@@ -273,6 +273,28 @@ void test_terminal_transcript_matches_legacy_action_dispatcher_behavior() {
+     );
+ }
+ 
++bool interruptNow = false;
++bool interruptCheck() { return interruptNow; }
++
++void test_an_interrupt_ends_the_wait_without_a_command() {
++    CommandLineFixture fixture;
++    fixture.manager.setInterrupt(interruptCheck);
++    interruptNow = true;  // e.g. HiZ tapped on the touch screen
++    fixture.terminalInput.queue({'a', KEY_NONE, 'b', '\r'});
++    TEST_ASSERT_TRUE(fixture.manager.readCommand("I2C").empty());
++    interruptNow = false;
++    fixture.manager.setInterrupt(nullptr);
++}
++
++void test_no_interrupt_reads_as_before() {
++    CommandLineFixture fixture;
++    fixture.manager.setInterrupt(interruptCheck);
++    interruptNow = false;
++    fixture.terminalInput.queue({'a', KEY_NONE, 'b', '\r'});
++    TEST_ASSERT_EQUAL_STRING("ab", fixture.manager.readCommand("I2C").c_str());
++    fixture.manager.setInterrupt(nullptr);
++}
++
+ }  // namespace command_line_manager_tests
+ 
+ void runCommandLineManagerTests() {
+@@ -289,4 +311,6 @@ void runCommandLineManagerTests() {
+     RUN_TEST(test_cardputer_sequences_keep_standalone_behavior);
+     RUN_TEST(test_incomplete_and_unknown_escape_sequences_are_consumed_as_before);
+     RUN_TEST(test_terminal_transcript_matches_legacy_action_dispatcher_behavior);
++    RUN_TEST(test_an_interrupt_ends_the_wait_without_a_command);
++    RUN_TEST(test_no_interrupt_reads_as_before);
+ }
+diff --git a/test/States/test_RemoteHizRequest.cpp b/test/States/test_RemoteHizRequest.cpp
+new file mode 100644
+index 00000000..d26d328c
+--- /dev/null
++++ b/test/States/test_RemoteHizRequest.cpp
+@@ -0,0 +1,22 @@
++#include <unity.h>
++
++#include "States/RemoteHizRequest.h"
++
++namespace remote_hiz_tests {
++
++void test_a_request_is_taken_once() {
++    RemoteHizRequest::take();  // start clean
++    TEST_ASSERT_FALSE(RemoteHizRequest::pending());
++    RemoteHizRequest::post();
++    RemoteHizRequest::post();  // two taps, one HiZ
++    TEST_ASSERT_TRUE(RemoteHizRequest::pending());
++    TEST_ASSERT_TRUE(RemoteHizRequest::take());
++    TEST_ASSERT_FALSE(RemoteHizRequest::take());
++}
++
++}  // namespace remote_hiz_tests
++
++void runRemoteHizRequestTests() {
++    using namespace remote_hiz_tests;
++    RUN_TEST(test_a_request_is_taken_once);
++}
+diff --git a/test/Transformers/test_RemoteLinkTransformer.cpp b/test/Transformers/test_RemoteLinkTransformer.cpp
+new file mode 100644
+index 00000000..589dc39a
+--- /dev/null
++++ b/test/Transformers/test_RemoteLinkTransformer.cpp
+@@ -0,0 +1,76 @@
++#include <unity.h>
++
++#include "Transformers/RemoteLinkTransformer.h"
++
++namespace remote_link_tests {
++
++PinoutConfig cfg(const std::string& mode, const std::vector<std::string>& mappings) {
++    PinoutConfig c;
++    c.setMode(mode);
++    c.setMappings(mappings);
++    return c;
++}
++
++// The same string as busPirate's tests/test_display_sim.py (mode_line("I2C")):
++// the touch screen must read exactly what this firmware sends.
++const char* I2C_FIXTURE = "BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12";
++
++void test_mode_line_matches_the_display_fixture() {
++    TEST_ASSERT_EQUAL_STRING(I2C_FIXTURE,
++        RemoteLinkTransformer::mode(cfg("I2C", {"SDA GPIO 13", "SCL GPIO 12"})).c_str());
++}
++
++void test_hiz_has_no_pins() {
++    TEST_ASSERT_EQUAL_STRING("BP1|MODE|HIZ", RemoteLinkTransformer::mode(cfg("HIZ", {})).c_str());
++}
++
++void test_a_long_mode_line_keeps_whole_mappings_within_200() {
++    std::vector<std::string> many;
++    for (int i = 0; i < 40; ++i) many.push_back("SCAN GPIO " + std::to_string(10 + i));
++    const std::string line = RemoteLinkTransformer::mode(cfg("JTAG", many));
++    TEST_ASSERT_TRUE(line.size() <= RemoteLinkTransformer::MAX_LINE);
++    TEST_ASSERT_EQUAL_STRING("BP1|MODE|JTAG|SCAN GPIO 10|", line.substr(0, 27).c_str());
++    const size_t last = line.rfind('|');
++    TEST_ASSERT_EQUAL_STRING("SCAN GPIO ", line.substr(last + 1, 10).c_str());  // whole mapping
++    TEST_ASSERT_EQUAL(std::string::npos, line.find('\n'));
++}
++
++void test_conn_lines() {
++    TEST_ASSERT_EQUAL_STRING("BP1|CONN|USB",
++        RemoteLinkTransformer::conn(TerminalTypeEnum::SerialPort, "").c_str());
++    TEST_ASSERT_EQUAL_STRING("BP1|CONN|WIFI|192.168.1.50",
++        RemoteLinkTransformer::conn(TerminalTypeEnum::WiFiClient, "192.168.1.50").c_str());
++    TEST_ASSERT_EQUAL_STRING("BP1|CONN|WIFI|192.168.4.1",
++        RemoteLinkTransformer::conn(TerminalTypeEnum::WiFiAp, "192.168.4.1").c_str());
++}
++
++void test_adapter_line_cleans_separators() {
++    TEST_ASSERT_EQUAL_STRING("BP1|ADAPTER|Flash|SPI/NOR|25Q32",
++        RemoteLinkTransformer::adapter("Flash", "SPI|NOR", {"25Q32\r\n"}).c_str());
++}
++
++void test_heartbeat() {
++    TEST_ASSERT_EQUAL_STRING("BP1|HB", RemoteLinkTransformer::heartbeat().c_str());
++}
++
++void test_parse_requests_from_the_screen() {
++    TEST_ASSERT_TRUE(RemoteLinkTransformer::parse("BP1|HIZ") == RemoteRequest::Hiz);
++    TEST_ASSERT_TRUE(RemoteLinkTransformer::parse("BP1|HIZ\r") == RemoteRequest::Hiz);
++    TEST_ASSERT_TRUE(RemoteLinkTransformer::parse("BP1|HELLO") == RemoteRequest::Hello);
++    TEST_ASSERT_TRUE(RemoteLinkTransformer::parse("junk") == RemoteRequest::None);
++    TEST_ASSERT_TRUE(RemoteLinkTransformer::parse("BP1|HIZX") == RemoteRequest::None);
++    TEST_ASSERT_TRUE(RemoteLinkTransformer::parse("ESP-ROM:esp32s3-20210327") == RemoteRequest::None);
++}
++
++}  // namespace remote_link_tests
++
++void runRemoteLinkTransformerTests() {
++    using namespace remote_link_tests;
++    RUN_TEST(test_mode_line_matches_the_display_fixture);
++    RUN_TEST(test_hiz_has_no_pins);
++    RUN_TEST(test_a_long_mode_line_keeps_whole_mappings_within_200);
++    RUN_TEST(test_conn_lines);
++    RUN_TEST(test_adapter_line_cleans_separators);
++    RUN_TEST(test_heartbeat);
++    RUN_TEST(test_parse_requests_from_the_screen);
++}
+diff --git a/test/test_main.cpp b/test/test_main.cpp
+index a95347e1..8114bd5e 100644
+--- a/test/test_main.cpp
++++ b/test/test_main.cpp
+@@ -11,6 +11,7 @@
+ #include "../src/Transformers/LoomPins.cpp"
+ #include "../src/Transformers/LcdScreenTransformer.cpp"
+ #include "../src/Transformers/OledScreenTransformer.cpp"
++#include "../src/Transformers/RemoteLinkTransformer.cpp"
+ #include "../src/Boards/Common/Views/OledFrame.cpp"
+ #include "../src/Boards/Common/Views/Ssd1309.cpp"
+ #include "../src/Transformers/AtTransformer.cpp"
+@@ -68,6 +69,8 @@
+ #include "Transformers/test_PinoutTransformer.cpp"
+ #include "Transformers/test_LcdScreenTransformer.cpp"
+ #include "Transformers/test_OledScreenTransformer.cpp"
++#include "Transformers/test_RemoteLinkTransformer.cpp"
++#include "States/test_RemoteHizRequest.cpp"
+ #include "Views/test_CompositeDeviceView.cpp"
+ #include "Views/test_OledFrame.cpp"
+ #include "Views/test_Ssd1309.cpp"
+@@ -138,6 +141,8 @@ int main(int, char**) {
+     runPinoutTransformerTests();
+     runLcdScreenTransformerTests();
+     runOledScreenTransformerTests();
++    runRemoteLinkTransformerTests();
++    runRemoteHizRequestTests();
+     runCompositeDeviceViewTests();
+     runOledFrameTests();
+     runSsd1309Tests();

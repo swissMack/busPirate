@@ -20,8 +20,8 @@ _spec.loader.exec_module(sim)
         ("1WIRE", "BP1|MODE|1WIRE|DATA GPIO 13"),
         ("LED", "BP1|MODE|LED|DATA GPIO 15|CLOCK GPIO 16"),
         # The firmware lists at most four scan pins, the fourth with " ..." (PinoutTransformer).
-        ("JTAG", "BP1|MODE|JTAG|SCAN GPIO 1|SCAN GPIO 3|SCAN GPIO 5|SCAN GPIO 7 ..."),
-        ("CAN", "BP1|MODE|CAN|CS GPIO 1|SCK GPIO 0|SI GPIO 2|SO GPIO 3"),
+        ("JTAG", "BP1|MODE|JTAG|SCAN GPIO 4|SCAN GPIO 5|SCAN GPIO 6|SCAN GPIO 7 ..."),
+        ("CAN", "BP1|MODE|CAN|CS GPIO 4|SCK GPIO 5|SI GPIO 6|SO GPIO 7"),
         ("HIZ", "BP1|MODE|HIZ"),
     ],
 )
