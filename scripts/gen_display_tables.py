@@ -126,7 +126,7 @@ def render() -> str:
         f"constexpr uint32_t BACKGROUND = 0x{BACKGROUND:06X};",
         "",
         "// IO0..IO7 (GPIO on the dock), then GND (-1) and VOUT (-2).",
-        f"constexpr LoomWire LOOM[{len(_loom_rows())}] = {{",
+        f"inline constexpr LoomWire LOOM[{len(_loom_rows())}] = {{",
     ]
     for label, gpio, name in _loom_rows():
         rgb = SHADES[name]
@@ -143,19 +143,19 @@ def render() -> str:
     ]
     all_guides = guides()
     for mode, _title, steps in all_guides:
-        lines.append(f"constexpr Step STEPS_{_ident(mode)}[] = {{")
+        lines.append(f"inline constexpr Step STEPS_{_ident(mode)}[] = {{")
         for io, target, note in steps:
             lines.append(f"    {{{c_string(io)}, {c_string(target)}, {c_string(note)}}},")
         lines.append("};")
     lines.append("")
     lines.append(f"// Firmware mode name (ModeEnumMapper) -> its step-by-step guide, GND first.")
-    lines.append(f"constexpr Guide GUIDES[{len(all_guides)}] = {{")
+    lines.append(f"inline constexpr Guide GUIDES[{len(all_guides)}] = {{")
     for mode, title, steps in all_guides:
         lines.append(f"    {{{c_string(mode)}, {c_string(title)}, STEPS_{_ident(mode)}, {len(steps)}}},")
     lines.append("};")
     lines.append("")
     lines.append("// Mapping signals hidden per mode (signals the mode does not use on this build).")
-    lines.append(f"constexpr const char* HIDDEN[{len(HIDDEN)}][2] = {{")
+    lines.append(f"inline constexpr const char* HIDDEN[{len(HIDDEN)}][2] = {{")
     for mode, signal in HIDDEN:
         lines.append(f"    {{{c_string(mode)}, {c_string(signal)}}},")
     lines += ["};", "", "}  // namespace wiring", ""]

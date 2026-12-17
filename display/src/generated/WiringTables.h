@@ -12,7 +12,7 @@ struct LoomWire { const char* io; int gpio; Colour colour; };
 constexpr uint32_t BACKGROUND = 0x101418;
 
 // IO0..IO7 (GPIO on the dock), then GND (-1) and VOUT (-2).
-constexpr LoomWire LOOM[10] = {
+inline constexpr LoomWire LOOM[10] = {
     {"IO0", 13, {"orange", 0xFB8C00, 0x000000, 0x000000}},
     {"IO1", 12, {"yellow", 0xFDD835, 0x000000, 0x000000}},
     {"IO2", 11, {"green", 0x43A047, 0x000000, 0x000000}},
@@ -28,13 +28,13 @@ constexpr LoomWire LOOM[10] = {
 struct Step { const char* io; const char* target; const char* note; };
 struct Guide { const char* mode; const char* title; const Step* steps; uint8_t count; };
 
-constexpr Step STEPS_I2C[] = {
+inline constexpr Step STEPS_I2C[] = {
     {"GND", "GND", "always connect this first"},
     {"IO0", "SDA", "data, both directions"},
     {"IO1", "SCL", "clock"},
     {"VOUT", "VCC", "the voltage set on the dock's slide switch: 5V, 3V3 or 1V8"},
 };
-constexpr Step STEPS_SPI[] = {
+inline constexpr Step STEPS_SPI[] = {
     {"GND", "GND", "always connect this first"},
     {"IO6", "SCK / CLK", "clock"},
     {"IO7", "DI / MOSI", "Bit Pirate out, chip in"},
@@ -42,24 +42,24 @@ constexpr Step STEPS_SPI[] = {
     {"IO5", "CS / SS", "active low"},
     {"VOUT", "VCC", "the voltage set on the dock's slide switch: 5V, 3V3 or 1V8"},
 };
-constexpr Step STEPS_UART[] = {
+inline constexpr Step STEPS_UART[] = {
     {"GND", "GND", "always connect this first"},
     {"IO4", "RX", "the Bit Pirate's TX drives the target's receive pin"},
     {"IO5", "TX", "the Bit Pirate's RX listens to the target's transmit pin"},
 };
-constexpr Step STEPS_ONEWIRE[] = {
+inline constexpr Step STEPS_ONEWIRE[] = {
     {"GND", "GND", "always connect this first"},
     {"IO0", "DATA", "with a 4k7 pull-up to VIO; most parts need one"},
     {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
 };
-constexpr Step STEPS_LED[] = {
+inline constexpr Step STEPS_LED[] = {
     {"GND", "GND", "always connect this first"},
     {"IO7", "DATA / DIN", "the strip's data input"},
     {"5V", "5V", "from the DevKit or dock 5V pin, never VIO"},
 };
 
 // Firmware mode name (ModeEnumMapper) -> its step-by-step guide, GND first.
-constexpr Guide GUIDES[5] = {
+inline constexpr Guide GUIDES[5] = {
     {"I2C", "I2C", STEPS_I2C, 4},
     {"SPI", "SPI", STEPS_SPI, 6},
     {"UART", "UART", STEPS_UART, 3},
@@ -68,7 +68,7 @@ constexpr Guide GUIDES[5] = {
 };
 
 // Mapping signals hidden per mode (signals the mode does not use on this build).
-constexpr const char* HIDDEN[1][2] = {
+inline constexpr const char* HIDDEN[1][2] = {
     {"LED", "CLOCK"},
 };
 

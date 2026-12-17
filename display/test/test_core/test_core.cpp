@@ -1,0 +1,223 @@
+// Native tests for the touch display's pure logic: pio test -e native
+#include <unity.h>
+
+#include <string>
+#include <vector>
+
+#include "core/LinkParser.h"
+#include "core/LoomMap.h"
+#include "core/ScreenState.h"
+
+using core::LinkMsg;
+using core::LinkParser;
+using core::Screen;
+using core::ScreenState;
+
+void setUp() {}
+void tearDown() {}
+
+static std::vector<LinkMsg> feedAll(LinkParser& p, const std::string& bytes) {
+    std::vector<LinkMsg> out;
+    for (char c : bytes)
+        if (auto m = p.feed(c)) out.push_back(*m);
+    return out;
+}
+
+static LinkMsg msg(const std::string& line) {
+    LinkParser p;
+    auto all = feedAll(p, line + "\n");
+    TEST_ASSERT_EQUAL(1, all.size());
+    return all[0];
+}
+
+// -- LinkParser ---------------------------------------------------------------
+
+void test_parser_mode_line() {
+    LinkMsg m = msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12");
+    TEST_ASSERT_TRUE(m.kind == LinkMsg::Mode);
+    TEST_ASSERT_EQUAL(3, m.fields.size());
+    TEST_ASSERT_EQUAL_STRING("I2C", m.fields[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("SDA GPIO 13", m.fields[1].c_str());
+    TEST_ASSERT_EQUAL_STRING("SCL GPIO 12", m.fields[2].c_str());
+}
+
+void test_parser_crlf_and_conn() {
+    LinkParser p;
+    auto all = feedAll(p, "BP1|CONN|WIFI|192.168.1.50\r\n");
+    TEST_ASSERT_EQUAL(1, all.size());
+    TEST_ASSERT_TRUE(all[0].kind == LinkMsg::Conn);
+    TEST_ASSERT_EQUAL_STRING("192.168.1.50", all[0].fields[1].c_str());
+}
+
+void test_parser_ignores_noise() {
+    LinkParser p;
+    auto all = feedAll(p, std::string("\x00\xffgarbage\nBP1|HB\nBP1|NOPE|x\n", 26));
+    TEST_ASSERT_EQUAL(1, all.size());
+    TEST_ASSERT_TRUE(all[0].kind == LinkMsg::Heartbeat);
+}
+
+void test_parser_drops_overlong() {
+    LinkParser p;
+    auto all = feedAll(p, "BP1|MODE|I2C|" + std::string(250, 'x') + "\nBP1|HB\n");
+    TEST_ASSERT_EQUAL(1, all.size());
+    TEST_ASSERT_TRUE(all[0].kind == LinkMsg::Heartbeat);
+}
+
+// -- LoomMap ------------------------------------------------------------------
+
+void test_loom_maps_gpio13_to_io0_orange() {
+    auto rows = core::mapPins("I2C", {"SDA GPIO 13", "SCL GPIO 12"});
+    TEST_ASSERT_EQUAL(2, rows.size());
+    TEST_ASSERT_NOT_NULL(rows[0].wire);
+    TEST_ASSERT_EQUAL_STRING("IO0", rows[0].wire->io);
+    TEST_ASSERT_EQUAL_STRING("orange", rows[0].wire->colour.name);
+    TEST_ASSERT_EQUAL_STRING("SDA", rows[0].signal.c_str());
+}
+
+void test_loom_unknown_gpio() {
+    auto rows = core::mapPins("JTAG", {"SCAN GPIO 6"});
+    TEST_ASSERT_EQUAL(1, rows.size());
+    TEST_ASSERT_NULL(rows[0].wire);
+    TEST_ASSERT_EQUAL(6, rows[0].gpio);
+}
+
+void test_led_hides_clock() {
+    auto rows = core::mapPins("LED", {"DATA GPIO 15", "CLOCK GPIO 16"});
+    TEST_ASSERT_EQUAL(1, rows.size());
+    TEST_ASSERT_EQUAL_STRING("IO7", rows[0].wire->io);
+}
+
+void test_lines_without_a_gpio_are_skipped() {
+    auto rows = core::mapPins("UART", {"TX GPIO 18", "BAUD 115200"});
+    TEST_ASSERT_EQUAL(1, rows.size());
+}
+
+// -- ScreenState --------------------------------------------------------------
+
+void test_starts_on_pick() {
+    ScreenState s;
+    TEST_ASSERT_TRUE(s.screen() == Screen::Pick);
+}
+
+void test_guide_steps_from_tables() {
+    ScreenState s;
+    s.pickMode("I2C");
+    TEST_ASSERT_TRUE(s.screen() == Screen::Guide);
+    TEST_ASSERT_EQUAL_STRING("GND", s.step().io);
+    size_t count = s.guide()->count;
+    for (size_t i = 1; i < count; ++i) {
+        s.next();
+        TEST_ASSERT_EQUAL(i, s.guideStep());
+    }
+    s.next();
+    TEST_ASSERT_TRUE(s.screen() == Screen::Overview);
+}
+
+void test_back_from_first_step_returns_to_pick() {
+    ScreenState s;
+    s.pickMode("SPI");
+    s.back();
+    TEST_ASSERT_TRUE(s.screen() == Screen::Pick);
+}
+
+void test_board_wins_over_guide() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|HIZ"), 0);
+    s.pickMode("SPI");
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 100);
+    TEST_ASSERT_TRUE(s.screen() == Screen::Overview);
+    TEST_ASSERT_EQUAL_STRING("I2C", s.boardMode().c_str());
+}
+
+void test_same_mode_resent_keeps_the_guide() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);
+    s.pickMode("SPI");
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 5000);
+    TEST_ASSERT_TRUE(s.screen() == Screen::Guide);
+}
+
+void test_hiz_from_every_screen() {
+    for (int start = 0; start < 4; ++start) {
+        ScreenState s;
+        s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);  // Overview
+        if (start == 1) s.showPick();
+        if (start == 2) s.pickMode("UART");
+        if (start == 3) s.onMsg(msg("BP1|ADAPTER|Flash|SPI flash"), 10);
+        TEST_ASSERT_TRUE(s.tapHiz());
+        TEST_ASSERT_TRUE(s.screen() == Screen::HizPending);
+        s.onMsg(msg("BP1|MODE|HIZ"), 20);
+        TEST_ASSERT_TRUE(s.screen() == Screen::HizDone);
+        s.back();
+        TEST_ASSERT_TRUE(s.screen() == Screen::Pick);
+    }
+}
+
+void test_link_lost_after_12s() {
+    ScreenState s;
+    s.onMsg(msg("BP1|HB"), 1000);
+    TEST_ASSERT_TRUE(s.linked());
+    s.pickMode("I2C");
+    s.tick(12999);
+    TEST_ASSERT_TRUE(s.linked());
+    s.tick(13000);
+    TEST_ASSERT_FALSE(s.linked());
+    TEST_ASSERT_TRUE(s.screen() == Screen::Guide);  // guides stay usable
+    s.onMsg(msg("BP1|HB"), 14000);
+    TEST_ASSERT_TRUE(s.linked());
+}
+
+void test_overview_lists_all_ten_loom_wires() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);
+    auto rows = s.overviewRows();
+    TEST_ASSERT_EQUAL(10, rows.size());
+    TEST_ASSERT_EQUAL(1, s.overviewPages());
+    TEST_ASSERT_EQUAL_STRING("SDA", rows[0].signal.c_str());  // IO0
+    TEST_ASSERT_EQUAL_STRING("", rows[2].signal.c_str());     // IO2 unused
+}
+
+void test_overview_pages_long_lists() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|JTAG|SCAN GPIO 13|SCAN GPIO 12|SCAN GPIO 11|SCAN GPIO 10|"
+                "SCAN GPIO 18|SCAN GPIO 17|SCAN GPIO 16|SCAN GPIO 15|SCAN GPIO 6|SCAN GPIO 7"), 0);
+    auto rows = s.overviewRows();
+    TEST_ASSERT_EQUAL(12, rows.size());  // 10 loom wires + GPIO 6 and 7
+    TEST_ASSERT_EQUAL(2, s.overviewPages());
+    s.next();
+    TEST_ASSERT_EQUAL(1, s.overviewPage());
+    s.back();
+    TEST_ASSERT_EQUAL(0, s.overviewPage());
+}
+
+void test_adapter_screen_then_mode_change_goes_to_overview() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|HIZ"), 0);
+    s.onMsg(msg("BP1|ADAPTER|Flash|SPI flash|25Q32"), 10);
+    TEST_ASSERT_TRUE(s.screen() == Screen::Adapter);
+    s.onMsg(msg("BP1|MODE|SPI|MISO GPIO 18"), 20);
+    TEST_ASSERT_TRUE(s.screen() == Screen::Overview);
+}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_parser_mode_line);
+    RUN_TEST(test_parser_crlf_and_conn);
+    RUN_TEST(test_parser_ignores_noise);
+    RUN_TEST(test_parser_drops_overlong);
+    RUN_TEST(test_loom_maps_gpio13_to_io0_orange);
+    RUN_TEST(test_loom_unknown_gpio);
+    RUN_TEST(test_led_hides_clock);
+    RUN_TEST(test_lines_without_a_gpio_are_skipped);
+    RUN_TEST(test_starts_on_pick);
+    RUN_TEST(test_guide_steps_from_tables);
+    RUN_TEST(test_back_from_first_step_returns_to_pick);
+    RUN_TEST(test_board_wins_over_guide);
+    RUN_TEST(test_same_mode_resent_keeps_the_guide);
+    RUN_TEST(test_hiz_from_every_screen);
+    RUN_TEST(test_link_lost_after_12s);
+    RUN_TEST(test_overview_lists_all_ten_loom_wires);
+    RUN_TEST(test_overview_pages_long_lists);
+    RUN_TEST(test_adapter_screen_then_mode_change_goes_to_overview);
+    return UNITY_END();
+}

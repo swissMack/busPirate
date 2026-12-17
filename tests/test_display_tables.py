@@ -72,3 +72,11 @@ def test_led_guide_is_powered_from_5v():
 
 def test_c_strings_are_escaped():
     assert gen.c_string('say "hi" \\ there') == '"say \\"hi\\" \\\\ there"'
+
+
+def test_tables_are_one_object_across_files():
+    # The screen compares pointers into LOOM and GUIDES; plain constexpr gives
+    # every .cpp its own copy and those comparisons fail.
+    text = gen.render()
+    for name in ("LOOM[", "GUIDES[", "HIDDEN["):
+        assert f"inline constexpr" in text.split(name)[0].splitlines()[-1], name
