@@ -3,6 +3,7 @@
 #include <lvgl.h>
 
 #include <string>
+#include <vector>
 
 #include "ui/Theme.h"
 
@@ -14,7 +15,10 @@ SendFn sendLine = nullptr;
 std::string shown;  // signature of what is on screen
 bool dirty = true;
 
-constexpr lv_coord_t W = 320, H = 240, BAR = 46, MARGIN = 8;
+// Set by refresh() from the display: 320x240 landscape, 240x320 portrait.
+lv_coord_t W = 320, H = 240, BAR = 46;
+constexpr lv_coord_t MARGIN = 8;
+bool portrait() { return W < H; }
 
 // -- events (state changes only) ----------------------------------------------
 
@@ -47,25 +51,58 @@ std::string linkText() {
     return c[0];
 }
 
-// Title and link status on the left, [Modes] (optional) and HiZ on the right.
+// Landscape: title and link status on the left, [Modes] (optional) and HiZ
+// on the right. Portrait: link status and the buttons on top, the title
+// under them across the full width.
 void topBar(lv_obj_t* scr, const std::string& title, bool modesButton) {
-    lv_obj_t* t = label(scr, title.c_str(), &lv_font_montserrat_20, TEXT);
-    lv_obj_set_pos(t, MARGIN, 3);
-    lv_obj_t* s = label(scr, linkText().c_str(), &lv_font_montserrat_14,
-                        st->linked() ? MUTED : 0xFF8A80);
-    lv_obj_set_pos(s, MARGIN, 26);
-
-    lv_obj_t* hiz = button(scr, "HiZ", 64, 40, HIZ_RED, onHiz, nullptr);
+    const bool tall = portrait();
+    const lv_coord_t bh = tall ? 36 : 40, hizW = tall ? 60 : 64, modesW = tall ? 72 : 84;
+    lv_obj_t* hiz = button(scr, "HiZ", hizW, bh, HIZ_RED, onHiz, nullptr);
     lv_obj_align(hiz, LV_ALIGN_TOP_RIGHT, -4, 3);
     if (modesButton) {
-        lv_obj_t* m = button(scr, "Modes", 84, 40, BUTTON, onModes, nullptr);
-        lv_obj_align(m, LV_ALIGN_TOP_RIGHT, -74, 3);
+        lv_obj_t* m = button(scr, "Modes", modesW, bh, BUTTON, onModes, nullptr);
+        lv_obj_align(m, LV_ALIGN_TOP_RIGHT, -(hizW + 10), 3);
+    }
+    const lv_coord_t buttons = hizW + 10 + (modesButton ? modesW + 6 : 0);
+
+    lv_obj_t* s = label(scr, linkText().c_str(), &lv_font_montserrat_14,
+                        st->linked() ? MUTED : 0xFF8A80);
+    lv_obj_t* t = label(scr, title.c_str(), &lv_font_montserrat_20, TEXT);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+    if (tall) {
+        lv_obj_set_width(s, W - MARGIN - buttons);
+        lv_label_set_long_mode(s, LV_LABEL_LONG_DOT);
+        lv_obj_set_pos(s, MARGIN, 13);
+        lv_obj_set_width(t, W - 2 * MARGIN);
+        lv_obj_set_pos(t, MARGIN, 46);
+    } else {
+        lv_obj_set_width(t, W - MARGIN - buttons);
+        lv_obj_set_pos(t, MARGIN, 3);
+        lv_obj_set_pos(s, MARGIN, 26);
+    }
+}
+
+// Ten wire bands: two columns of five in landscape, one column in portrait.
+void bandGrid(lv_obj_t* scr, const std::vector<core::PinRow>& rows, size_t first, lv_coord_t room,
+              bool dimUnusedIo) {
+    const int cols = portrait() ? 1 : 2;
+    const int perCol = core::ROWS_PER_PAGE / cols;
+    const lv_coord_t bw = (W - 2 * MARGIN - (cols - 1) * 8) / cols;
+    const lv_coord_t pitch = room / perCol, bh = pitch - (portrait() ? 2 : 5);
+    const lv_font_t* font = portrait() ? &lv_font_montserrat_14 : &lv_font_montserrat_16;
+    for (size_t i = 0; i < core::ROWS_PER_PAGE && first + i < rows.size(); ++i) {
+        const auto& r = rows[first + i];
+        std::string io = r.wire ? r.wire->io : "GPIO " + std::to_string(r.gpio);
+        // GND and VOUT are always wired on the board page; an IO is dimmed when unused.
+        bool used = !r.signal.empty() || (dimUnusedIo && r.wire && r.wire->gpio < 0);
+        lv_obj_t* band = wireBand(scr, r.wire, io.c_str(), r.signal.c_str(), used, bw, bh, font, false);
+        lv_obj_set_pos(band, MARGIN + (i / perCol) * (bw + 8), BAR + 4 + (i % perCol) * pitch);
     }
 }
 
 void drawPick(lv_obj_t* scr) {
     topBar(scr, "Pick a mode", false);
-    const lv_coord_t bw = 148, bh = 54;
+    const lv_coord_t bw = (W - 2 * MARGIN - 8) / 2, bh = portrait() ? 60 : 54;
     int i = 0;
     for (const auto& g : wiring::GUIDES) {
         lv_obj_t* b = button(scr, g.title, bw, bh, BUTTON, onPick, const_cast<char*>(g.mode));
@@ -91,17 +128,20 @@ void drawGuide(lv_obj_t* scr) {
 
     std::string where = std::string(step.io) + "  " LV_SYMBOL_RIGHT "  " + step.target + " on the target";
     lv_obj_t* w = label(scr, where.c_str(), &lv_font_montserrat_20, TEXT);
+    lv_obj_set_width(w, W - 2 * MARGIN);
+    lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(w, MARGIN, BAR + 72);
 
     lv_obj_t* note = label(scr, step.note, &lv_font_montserrat_16, MUTED);
     lv_obj_set_width(note, W - 2 * MARGIN);
     lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(note, MARGIN, BAR + 100);
+    lv_obj_align_to(note, w, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 6);
 
-    lv_obj_t* back = button(scr, LV_SYMBOL_LEFT " back", 140, 44, BUTTON, onBack, nullptr);
+    const lv_coord_t navW = (W - 2 * MARGIN - 8) / 2 < 140 ? (W - 2 * MARGIN - 8) / 2 : 140;
+    lv_obj_t* back = button(scr, LV_SYMBOL_LEFT " back", navW, 44, BUTTON, onBack, nullptr);
     lv_obj_align(back, LV_ALIGN_BOTTOM_LEFT, MARGIN, -6);
     bool last = st->guideStep() + 1 >= g->count;
-    lv_obj_t* next = button(scr, last ? "done " LV_SYMBOL_OK : "next " LV_SYMBOL_RIGHT, 140, 44,
+    lv_obj_t* next = button(scr, last ? "done " LV_SYMBOL_OK : "next " LV_SYMBOL_RIGHT, navW, 44,
                             0x1565C0, onNext, nullptr);
     lv_obj_align(next, LV_ALIGN_BOTTOM_RIGHT, -MARGIN, -6);
 }
@@ -112,38 +152,20 @@ void drawOverview(lv_obj_t* scr) {
         title += " (" + std::to_string(st->overviewPage() + 1) + "/" + std::to_string(st->overviewPages()) + ")";
     topBar(scr, title, true);
 
-    auto rows = st->overviewRows();
-    const size_t first = st->overviewPage() * core::ROWS_PER_PAGE;
-    const lv_coord_t bw = 148, bh = 30;
-    for (size_t i = 0; i < core::ROWS_PER_PAGE && first + i < rows.size(); ++i) {
-        const auto& r = rows[first + i];
-        std::string io = r.wire ? r.wire->io : "GPIO " + std::to_string(r.gpio);
-        // GND and VOUT are always wired; an IO is dimmed when the mode does not use it.
-        bool used = !r.signal.empty() || (r.wire && r.wire->gpio < 0);
-        lv_obj_t* band = wireBand(scr, r.wire, io.c_str(), r.signal.c_str(), used, bw, bh,
-                                  &lv_font_montserrat_16, false);
-        lv_obj_set_pos(band, MARGIN + (i / 5) * (bw + 8), BAR + 4 + (i % 5) * (bh + 7));
-    }
+    bandGrid(scr, st->overviewRows(), st->overviewPage() * core::ROWS_PER_PAGE, H - BAR - 6, true);
 }
 
 // End of a guide: that guide's pins on the loom, and how the board compares.
 void drawWired(lv_obj_t* scr) {
     topBar(scr, std::string(st->guide()->title) + " wiring", true);
-    auto rows = st->wiredRows();
-    const lv_coord_t bw = 148, bh = 26;
-    for (size_t i = 0; i < rows.size() && i < 10; ++i) {
-        const auto& r = rows[i];
-        bool used = !r.signal.empty();
-        lv_obj_t* band = wireBand(scr, r.wire, r.wire->io, r.signal.c_str(), used, bw, bh,
-                                  &lv_font_montserrat_16, false);
-        lv_obj_set_pos(band, MARGIN + (i / 5) * (bw + 8), BAR + 4 + (i % 5) * (bh + 5));
-    }
+    const lv_coord_t room = H - BAR - 30;  // the status line below
+    bandGrid(scr, st->wiredRows(), 0, room, false);
     std::string status = st->boardStatus();
     bool ok = status.find(" - matches") != std::string::npos;
     lv_obj_t* l = label(scr, status.c_str(), &lv_font_montserrat_16, ok ? 0x43A047 : 0xFDD835);
     lv_obj_set_width(l, W - 2 * MARGIN);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(l, MARGIN, BAR + 4 + 5 * (bh + 5) + 2);
+    lv_obj_set_pos(l, MARGIN, BAR + 6 + room);
 }
 
 void drawMessage(lv_obj_t* scr, const std::string& title, const std::string& body, bool ok) {
@@ -183,11 +205,16 @@ void begin(core::ScreenState& state, SendFn send) {
     dirty = true;
 }
 
+void relayout() { dirty = true; }
+
 void refresh() {
     std::string sig = signature();
     if (!dirty && sig == shown) return;
     dirty = false;
     shown = sig;
+    W = lv_disp_get_hor_res(nullptr);
+    H = lv_disp_get_ver_res(nullptr);
+    BAR = portrait() ? 74 : 46;
     lv_obj_t* scr = lv_scr_act();
     lv_obj_clean(scr);
     switch (st->screen()) {

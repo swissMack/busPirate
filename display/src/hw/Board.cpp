@@ -29,6 +29,12 @@ Arduino_GFX& gfx() { return *display; }
 
 namespace touch {
 
+namespace {
+int rot = 1;
+}
+
+void setRotation(int rotation) { rot = rotation; }
+
 bool read(int& x, int& y) {
     // From register 0x01: gesture, finger count, X (12 bit), Y (12 bit).
     Wire.beginTransmission(TP_ADDR);
@@ -40,12 +46,18 @@ bool read(int& x, int& y) {
     if (b[1] == 0) return false;
     const int rx = ((b[2] & 0x0F) << 8) | b[3];
     const int ry = ((b[4] & 0x0F) << 8) | b[5];
-    x = ry;
-    y = 239 - rx;
+    // Raw is portrait 240x320 (rotation 0); rotation 1 confirmed on the screen.
+    int w = board::HEIGHT, h = board::WIDTH;  // portrait
+    switch (rot) {
+        case 0: x = rx;        y = ry;        break;
+        case 2: x = 239 - rx;  y = 319 - ry;  break;
+        case 3: x = 319 - ry;  y = rx;        w = board::WIDTH; h = board::HEIGHT; break;
+        default: x = ry;       y = 239 - rx;  w = board::WIDTH; h = board::HEIGHT; break;
+    }
     if (x < 0) x = 0;
-    if (x >= board::WIDTH) x = board::WIDTH - 1;
+    if (x >= w) x = w - 1;
     if (y < 0) y = 0;
-    if (y >= board::HEIGHT) y = board::HEIGHT - 1;
+    if (y >= h) y = h - 1;
     return true;
 }
 

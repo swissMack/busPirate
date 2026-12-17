@@ -7,6 +7,7 @@
 #include "core/LinkParser.h"
 #include "core/LoomMap.h"
 #include "core/ScreenState.h"
+#include "core/Orientation.h"
 
 using core::LinkMsg;
 using core::LinkParser;
@@ -256,6 +257,48 @@ void test_show_overview_from_pick() {
     TEST_ASSERT_EQUAL(0, s.overviewPage());
 }
 
+using core::Orientation;
+
+void test_orientation_flips_after_1s() {
+    Orientation o;
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(-0.9f, 0, 0.1f, 0));
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(-0.9f, 0, 0.1f, 999));
+    TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.update(-0.9f, 0, 0.1f, 1000));
+    TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.current());
+    o.update(0.9f, 0, 0.1f, 2000);
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(0.9f, 0, 0.1f, 3000));
+}
+
+void test_orientation_ignores_wobble() {
+    Orientation o;
+    for (uint32_t t = 0; t <= 5000; t += 50) {
+        float ax = ((t / 300) % 2) ? 0.9f : -0.9f;
+        TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(ax, 0, 0.1f, t));
+    }
+}
+
+void test_orientation_portrait_both_ways() {
+    Orientation o;  // ay: gravity along the long side
+    o.update(0.1f, 0.9f, 0.2f, 0);
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(0.1f, 0.9f, 0.2f, 999));
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(0.1f, 0.9f, 0.2f, 1000));
+    o.update(0.1f, -0.9f, 0.2f, 2000);
+    TEST_ASSERT_EQUAL(Orientation::PortraitFlipped, o.update(0.1f, -0.9f, 0.2f, 3000));
+    // halfway between (45 degrees): the stronger axis wins only when clear
+    o.update(0.6f, -0.62f, 0.2f, 4000);
+    TEST_ASSERT_EQUAL(Orientation::PortraitFlipped, o.update(0.6f, -0.62f, 0.2f, 6000));
+}
+
+void test_orientation_flat_keeps_last() {
+    Orientation o;
+    o.update(-0.9f, 0, 0.1f, 0);
+    o.update(-0.9f, 0, 0.1f, 1000);  // flipped
+    for (uint32_t t = 1000; t <= 5000; t += 100)
+        TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.update(0.6f, 0, 1.0f, t));  // flat
+    TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.update(0.2f, 0, 0.5f, 6000));  // small tilt
+    TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.update(0.2f, 0, 0.5f, 8000));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_parser_mode_line);
@@ -280,5 +323,9 @@ int main(int, char**) {
     RUN_TEST(test_hiz_pending_can_be_left);
     RUN_TEST(test_wired_rows_light_the_guide_pins);
     RUN_TEST(test_wired_board_status);
+    RUN_TEST(test_orientation_flips_after_1s);
+    RUN_TEST(test_orientation_ignores_wobble);
+    RUN_TEST(test_orientation_flat_keeps_last);
+    RUN_TEST(test_orientation_portrait_both_ways);
     return UNITY_END();
 }

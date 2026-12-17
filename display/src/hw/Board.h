@@ -7,7 +7,7 @@
 
 namespace board {
 
-constexpr int WIDTH = 320, HEIGHT = 240;  // landscape (rotation 1)
+constexpr int WIDTH = 320, HEIGHT = 240;  // landscape (rotations 1, 3); portrait swaps them
 
 void begin();
 Arduino_GFX& gfx();
@@ -20,5 +20,8 @@ namespace touch {
 // portrait 240x320; mapped to landscape as confirmed on the real screen
 // (2026-12-17): x = raw y, y = 239 - raw x.
 bool read(int& x, int& y);
+
+// Arduino_GFX rotation 0-3; each turns the mapping above by 90 degrees.
+void setRotation(int rotation);
 
 }  // namespace touch

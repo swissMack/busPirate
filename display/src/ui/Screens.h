@@ -12,5 +12,7 @@ using SendFn = void (*)(const char* line);
 
 void begin(core::ScreenState& state, SendFn send);
 void refresh();  // call from loop() after lv_timer_handler()
+// The screen turned: draw again at the new width and height.
+void relayout();
 
 }  // namespace ui

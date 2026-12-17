@@ -8,8 +8,10 @@
 #include <lvgl.h>
 
 #include "core/LinkParser.h"
+#include "core/Orientation.h"
 #include "core/ScreenState.h"
 #include "hw/Board.h"
+#include "hw/Imu.h"
 #include "ui/Screens.h"
 
 namespace {
@@ -65,6 +67,7 @@ void setup() {
     lv_indev_drv_register(&indevDrv);
 
     ui::begin(state, send);
+    imu::begin();
     send("BP1|HELLO");
 }
 
@@ -80,6 +83,35 @@ void loop() {
     if (!state.linked() && now - lastHello >= 5000) {
         lastHello = now;
         send("BP1|HELLO");
+    }
+
+    // Turn the picture with the board (landscape only), every 100 ms.
+    static core::Orientation orientation;
+    static uint32_t lastImu = 0;
+    if (now - lastImu >= 100) {
+        lastImu = now;
+        float ax, ay, az;
+        if (imu::readAccel(ax, ay, az)) {
+            const int before = orientation.current();
+            const int after = orientation.update(ax, ay, az, now);
+            if (after != before) {
+                board::gfx().setRotation(after);
+                touch::setRotation(after);
+                const bool portrait = after % 2 == 0;
+                dispDrv.hor_res = portrait ? board::HEIGHT : board::WIDTH;
+                dispDrv.ver_res = portrait ? board::WIDTH : board::HEIGHT;
+                lv_disp_drv_update(lv_disp_get_default(), &dispDrv);
+                ui::relayout();
+            }
+#ifdef IMU_DEBUG
+            static uint32_t lastDbg = 0;
+            float x, y, z;
+            if (now - lastDbg >= 500 && imu::readRaw(x, y, z)) {
+                lastDbg = now;
+                Serial.printf("imu %.2f %.2f %.2f rot %d\n", x, y, z, after);
+            }
+#endif
+        }
     }
 
     lv_timer_handler();
