@@ -25,7 +25,8 @@ std::vector<PinRow> mapPins(const std::string& mode, const std::vector<std::stri
         const char* num = line.c_str() + at + 6;
         char* end = nullptr;
         long gpio = std::strtol(num, &end, 10);
-        if (end == num || *end != '\0' || gpio < 0) continue;
+        // The firmware ends a cut-short list with " ..." (JTAG: at most 4 scan pins).
+        if (end == num || gpio < 0 || (*end != '\0' && std::string(end) != " ...")) continue;
         std::string signal = line.substr(0, at);
         if (hidden(mode, signal)) continue;
         rows.push_back({signal, static_cast<int>(gpio), loomWire(static_cast<int>(gpio))});

@@ -106,6 +106,10 @@ bool ScreenState::tapHiz() {
 }
 
 std::vector<PinRow> ScreenState::overviewRows() const {
+    // With pins off the loom, the unused (greyed) IO wires are left out so
+    // those pins fit on the first page (owner, 2026-12-17); GND and VOUT stay.
+    bool offLoom = false;
+    for (const auto& p : livePins) offLoom = offLoom || p.wire == nullptr;
     std::vector<PinRow> rows;
     for (const auto& w : wiring::LOOM) {
         std::string signals;
@@ -115,6 +119,7 @@ std::vector<PinRow> ScreenState::overviewRows() const {
                 signals += p.signal;
             }
         }
+        if (offLoom && signals.empty() && w.gpio >= 0) continue;
         rows.push_back({signals, w.gpio, &w});
     }
     for (const auto& p : livePins)

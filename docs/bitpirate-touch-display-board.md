@@ -33,9 +33,32 @@ Flashing: plain `esptool` over the same USB port, no BOOT button needed
 | TF card | SPI (shares LCD bus) | 38/39/40 + a CS |
 | Camera connector (empty) | DVP | 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 21 |
 
-With no camera fitted, the camera GPIOs are free for our use. Which of them
-reach the 22-pin header must be read off the board's silkscreen before
-wiring (pinout is only published as an image) — confirm by printed label.
+With no camera fitted, the camera GPIOs are free for our use.
+
+Headers, as printed (read off the board 2026-12-17, top to bottom with the
+USB-C at the bottom):
+
+- left: `2 4 6 16 17 18 21 8 7 10 20 19 G`
+- right: `3V3 G TX RX 47 48 15 13 11 12 14 9 G VBAT`
+
+47/48 are the touch and IMU bus, 19/20 the USB data lines: never use them.
+
+## Link to the Bit Pirate
+
+The pins printed **TX** (GPIO 43) and **RX** (GPIO 44), UART0, which is free
+because the console is on USB. Three wires, never 3V3 or 5V between the
+boards:
+
+| Screen (printed) | | Bit Pirate DevKit |
+|---|---|---|
+| `G` | ↔ | GND |
+| `RX` | ← | GPIO 8 (TX) |
+| `TX` | → | GPIO 9 (RX) |
+
+![Link wiring](bitpirate-touch-link-wiring.svg)
+
+The ESP32 ROM prints its boot log on TX at reset; the Bit Pirate ignores
+anything that is not a `BP1|` line.
 
 ## What it means for the Bit Pirate screen
 
@@ -45,3 +68,32 @@ wiring (pinout is only published as an image) — confirm by printed label.
 - Rotation is free (portrait 240×320 or landscape 320×240).
 - The IMU could auto-rotate the screen; the battery port lets it run untethered.
 - Link to the Bit Pirate: a UART on two free header GPIOs + GND, 3.3 V both sides.
+
+## Standalone checklist (no Bit Pirate)
+
+Flash `display/` (`pio run -e waveshare-lcd2 -t upload`), then drive the
+screen from the Mac with the simulator on its USB port:
+
+```sh
+.venv/bin/python scripts/display_sim.py --port /dev/cu.usbmodem2101
+```
+
+(`ls /dev/cu.usbmodem*` first: the port name changes after a replug.)
+
+| Send | The screen should | 2026-12-17 |
+|---|---|---|
+| (screen first, then the simulator) | send `BP1|HELLO` every 5 s until linked | pass |
+| `mode I2C` | Board: I2C, IO0 SDA orange, IO1 SCL yellow | pass |
+| `mode SPI` | IO4 MISO, IO5 CS, IO6 SCLK, IO7 MOSI | pass |
+| `mode UART` | IO4 TX, IO5 RX | pass |
+| `mode 1WIRE` | IO0 DATA | pass |
+| `mode LED` | IO7 DATA; IO6 (CLOCK, unused by WS2812) stays grey | pass |
+| `mode JTAG` | one page: GND, VOUT, GPIO 1/3/5/7 SCAN | pass |
+| every guide, by tap and by swipe | walk all steps, end on "<mode> wiring" | pass |
+| HiZ on Board, Pick and a guide step | simulator prints `<- BP1|HIZ`; back leaves "HiZ requested" | pass |
+| `mode HIZ` after a HiZ tap | "HiZ - pins released" | pass |
+| `silent`, wait 12 s | red "No Bit Pirate"; `mode I2C` brings it back | pass |
+| `noise` | no change on screen | pass |
+| turn the screen | follows in all four ways after ~1 s; flat keeps it | pass |
+
+The simulator reconnects by itself if the screen resets or is replugged.

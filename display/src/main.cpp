@@ -1,22 +1,20 @@
 // Bit Pirate touch screen: wiring help in the BP6 loom colours, and HiZ.
 //
-// The link (plan "Link protocol") arrives here on the USB serial port for
-// now, so the screens can be driven from the Mac; the header UART to the
-// Bit Pirate comes with plan Task 6.
+// The link (plan "Link protocol") arrives on USB serial (the Mac simulator)
+// and on the header UART to the Bit Pirate: hw/Link.
 
 #include <Arduino.h>
 #include <lvgl.h>
 
-#include "core/LinkParser.h"
 #include "core/Orientation.h"
 #include "core/ScreenState.h"
 #include "hw/Board.h"
 #include "hw/Imu.h"
+#include "hw/Link.h"
 #include "ui/Screens.h"
 
 namespace {
 
-core::LinkParser usbParser;
 core::ScreenState state;
 
 lv_disp_draw_buf_t drawBuf;
@@ -41,10 +39,7 @@ void readTouch(lv_indev_drv_t*, lv_indev_data_t* data) {
     }
 }
 
-void send(const char* line) {
-    Serial.print(line);
-    Serial.print('\n');
-}
+void send(const char* line) { bplink::send(line); }
 
 }  // namespace
 
@@ -68,14 +63,13 @@ void setup() {
 
     ui::begin(state, send);
     imu::begin();
+    bplink::begin();
     send("BP1|HELLO");
 }
 
 void loop() {
     const uint32_t now = millis();
-    while (Serial.available()) {
-        if (auto msg = usbParser.feed(static_cast<char>(Serial.read()))) state.onMsg(*msg, now);
-    }
+    bplink::poll(state, now);
     state.tick(now);
 
     // Until the Bit Pirate answers, ask it for its state every 5 s.

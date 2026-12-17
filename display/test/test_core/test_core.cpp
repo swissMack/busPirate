@@ -239,6 +239,30 @@ void test_overview_pages_long_lists() {
     TEST_ASSERT_EQUAL(0, s.overviewPage());
 }
 
+void test_overview_drops_unused_loom_wires_when_pins_are_off_it() {
+    ScreenState s;  // the firmware's default JTAG line: no loom pin at all
+    s.onMsg(msg("BP1|MODE|JTAG|SCAN GPIO 1|SCAN GPIO 3|SCAN GPIO 5|SCAN GPIO 7 ..."), 0);
+    auto rows = s.overviewRows();
+    TEST_ASSERT_EQUAL(6, rows.size());  // GND, VOUT, then the four scan pins
+    TEST_ASSERT_EQUAL_STRING("GND", rows[0].wire->io);
+    TEST_ASSERT_EQUAL_STRING("VOUT", rows[1].wire->io);
+    TEST_ASSERT_NULL(rows[2].wire);
+    TEST_ASSERT_EQUAL(1, rows[2].gpio);
+    TEST_ASSERT_EQUAL(7, rows[5].gpio);
+    TEST_ASSERT_EQUAL(1, s.overviewPages());
+    // only the firmware's " ..." may follow the number
+    TEST_ASSERT_EQUAL(0, core::mapPins("JTAG", {"SCAN GPIO 7 x", "SCAN GPIO 7..."}).size());
+
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 6"), 10);  // one on, one off the loom
+    rows = s.overviewRows();
+    TEST_ASSERT_EQUAL(4, rows.size());  // IO0 SDA, GND, VOUT, GPIO 6 SCL
+    TEST_ASSERT_EQUAL_STRING("SDA", rows[0].signal.c_str());
+    TEST_ASSERT_EQUAL_STRING("SCL", rows[3].signal.c_str());
+
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 20);  // all on the loom: all 10 wires
+    TEST_ASSERT_EQUAL(10, s.overviewRows().size());
+}
+
 void test_adapter_screen_then_mode_change_goes_to_overview() {
     ScreenState s;
     s.onMsg(msg("BP1|MODE|HIZ"), 0);
@@ -318,6 +342,7 @@ int main(int, char**) {
     RUN_TEST(test_link_lost_after_12s);
     RUN_TEST(test_overview_lists_all_ten_loom_wires);
     RUN_TEST(test_overview_pages_long_lists);
+    RUN_TEST(test_overview_drops_unused_loom_wires_when_pins_are_off_it);
     RUN_TEST(test_adapter_screen_then_mode_change_goes_to_overview);
     RUN_TEST(test_show_overview_from_pick);
     RUN_TEST(test_hiz_pending_can_be_left);

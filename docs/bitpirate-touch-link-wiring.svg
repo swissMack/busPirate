@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" font-family="Helvetica, Arial, sans-serif">
+  <title>Bit Pirate DevKit to Waveshare touch screen: link wiring</title>
+  <rect width="920" height="560" fill="#ffffff"/>
+  <text x="460" y="36" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a1a">Bit Pirate ↔ touch screen link</text>
+  <text x="460" y="60" text-anchor="middle" font-size="14" fill="#555">3 wires, UART 115200 8N1 at 3.3 V. TX always goes to RX.</text>
+
+  <!-- DevKit -->
+  <rect x="40" y="90" width="280" height="330" rx="12" fill="#f3f5f8" stroke="#3a4250" stroke-width="2"/>
+  <text x="180" y="122" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">Bit Pirate DevKit</text>
+  <text x="180" y="144" text-anchor="middle" font-size="13" fill="#555">ESP32-S3 N16R8 on the Dock</text>
+  <text x="180" y="162" text-anchor="middle" font-size="13" fill="#555">touch build (s3-devkit-touch)</text>
+
+  <g font-size="15">
+    <rect x="200" y="210" width="120" height="34" rx="5" fill="#1E88E5"/>
+    <text x="260" y="232" text-anchor="middle" fill="#fff" font-weight="bold">GPIO 8 · TX</text>
+    <rect x="200" y="280" width="120" height="34" rx="5" fill="#43A047"/>
+    <text x="260" y="302" text-anchor="middle" fill="#fff" font-weight="bold">GPIO 9 · RX</text>
+    <rect x="200" y="350" width="120" height="34" rx="5" fill="#222"/>
+    <text x="260" y="372" text-anchor="middle" fill="#fff" font-weight="bold">GND</text>
+  </g>
+  <text x="60" y="232" font-size="12" fill="#555">the OLED's</text>
+  <text x="60" y="248" font-size="12" fill="#555">SDA / SCL pins</text>
+
+  <!-- Display -->
+  <rect x="600" y="90" width="280" height="420" rx="12" fill="#e9f1fb" stroke="#1f4e8c" stroke-width="2"/>
+  <text x="740" y="122" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">Touch screen</text>
+  <text x="740" y="144" text-anchor="middle" font-size="13" fill="#555">Waveshare ESP32-S3-Touch-LCD-2</text>
+  <text x="740" y="162" text-anchor="middle" font-size="13" fill="#555">right-hand header, as printed</text>
+
+  <g font-size="14">
+    <!-- header column, top to bottom as on the board -->
+    <rect x="600" y="176" width="110" height="26" rx="4" fill="#fff" stroke="#c62828" stroke-width="1.5"/>
+    <text x="655" y="194" text-anchor="middle" fill="#c62828">3V3 · not used</text>
+    <rect x="600" y="350" width="110" height="34" rx="5" fill="#222"/>
+    <text x="655" y="372" text-anchor="middle" fill="#fff" font-weight="bold">G</text>
+    <rect x="600" y="280" width="110" height="34" rx="5" fill="#1E88E5"/>
+    <text x="655" y="302" text-anchor="middle" fill="#fff" font-weight="bold">RX</text>
+    <rect x="600" y="210" width="110" height="34" rx="5" fill="#43A047"/>
+    <text x="655" y="232" text-anchor="middle" fill="#fff" font-weight="bold">TX</text>
+  </g>
+  <g font-size="12" fill="#555">
+    <text x="722" y="232">GPIO 43</text>
+    <text x="722" y="302">GPIO 44</text>
+    <text x="722" y="372">either G pin</text>
+    <text x="722" y="194">leave free</text>
+  </g>
+  <text x="740" y="420" text-anchor="middle" font-size="12" fill="#555">On the board the order is</text>
+  <text x="740" y="438" text-anchor="middle" font-size="12" fill="#555">3V3, G, TX, RX, 47, 48 …</text>
+  <text x="740" y="456" text-anchor="middle" font-size="12" fill="#555">(drawn spread out for clarity)</text>
+  <text x="740" y="482" text-anchor="middle" font-size="12" fill="#c62828">Never use 47 / 48 (touch) or 19 / 20 (USB)</text>
+
+  <!-- wires -->
+  <g fill="none" stroke-width="5" stroke-linecap="round">
+    <path d="M320 227 C 460 227, 460 297, 600 297" stroke="#1E88E5"/>
+    <path d="M600 227 C 460 227, 460 297, 320 297" stroke="#43A047"/>
+    <path d="M320 367 L 600 367" stroke="#222"/>
+  </g>
+  <g font-size="13" font-weight="bold">
+    <text x="460" y="205" text-anchor="middle" fill="#1E88E5">Bit Pirate → screen: mode, pins</text>
+    <text x="460" y="330" text-anchor="middle" fill="#43A047">screen → Bit Pirate: HELLO, HiZ</text>
+    <text x="460" y="392" text-anchor="middle" fill="#222">common ground</text>
+  </g>
+
+  <!-- power note -->
+  <rect x="40" y="440" width="520" height="90" rx="10" fill="#fff4f4" stroke="#c62828" stroke-width="1.5"/>
+  <text x="58" y="468" font-size="15" font-weight="bold" fill="#c62828">Power: each board from its own USB-C</text>
+  <text x="58" y="490" font-size="13" fill="#333">Do not join 3V3 or 5V between the boards. Only the three wires above.</text>
+  <text x="58" y="510" font-size="13" fill="#333">Wire colours here are for the drawing only; any jumper colour works.</text>
+</svg>
