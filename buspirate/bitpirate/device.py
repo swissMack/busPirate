@@ -147,6 +147,12 @@ class BitPirate(SerialLink):
             mode._configure(mode.pins)
         return mode
 
+    def _on_screen_hiz(self) -> None:
+        """The touch screen set HiZ: the open mode is gone on the board."""
+        if self._mode is not None:
+            self._mode.close()  # sends nothing; marks it closed
+        self._mode = None
+
     def _mode_closed(self, mode) -> None:
         if self._mode is mode:
             self._mode = None

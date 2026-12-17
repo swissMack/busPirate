@@ -4,6 +4,7 @@ import pytest
 
 from buspirate.bitpirate import BitPirate
 from buspirate.exceptions import (
+    HizFromScreenError,
     ModeError,
     NackError,
     UnsupportedFeatureError,
@@ -121,6 +122,24 @@ def test_a_mode_the_board_already_knows_is_given_the_dock_pins_with_config(bp, f
     bp.mode.close()
     bp.i2c()
     assert fake.commands.count("config") == 1  # cached for the session
+
+
+def test_screen_hiz_drops_mode_and_next_action_reenters(bp, fake):
+    i2c = bp.i2c()
+    ran = len(fake.commands)
+    fake.screen_hiz()  # someone tapped HiZ on the touch screen
+    with pytest.raises(HizFromScreenError, match="set to HiZ from its screen"):
+        i2c.scan()
+    assert bp.mode is None
+    assert fake.commands[ran:] == []  # the scan was never sent
+    assert bp.i2c().scan() == [0x50, 0x68]
+
+
+def test_screen_hiz_idle_in_hiz_is_harmless(bp, fake):
+    fake.screen_hiz()
+    bp.hiz()  # runs normally
+    assert bp.mode is None
+    assert fake.mode == "HIZ"
 
 
 def test_scan_lists_what_answers(bp, fake):

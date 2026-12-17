@@ -181,6 +181,12 @@ class FakeBitPirateSerial(ModesMixin):
 
     # -- the firmware ------------------------------------------------------
 
+    def screen_hiz(self) -> None:
+        """Someone taps HiZ on the touch screen: the board drops to HIZ and
+        prints a fresh prompt (the touch build's RemoteView)."""
+        self.mode = "HIZ"
+        self._emit("\r\nHIZ> ")
+
     def _emit(self, text: str) -> None:
         self._out += text.encode("utf-8")
 

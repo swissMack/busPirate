@@ -117,6 +117,19 @@ def test_scan_finds_the_simulated_devices(client):
     assert [item["label"] for item in body["result"]["items"]] == ["0x50", "0x68"]
 
 
+def test_a_screen_hiz_fails_the_next_action_once(client):
+    connect(client)
+    status, body = run(client, "i2c", "scan", pullups=True, speed=2)
+    assert status == 200, body
+    client.app.state.session.bp.serial.screen_hiz()  # HiZ tapped on the touch screen
+    status, body = run(client, "i2c", "scan", pullups=True, speed=2)
+    assert status != 200
+    assert "set to HiZ from its screen" in str(body)
+    status, body = run(client, "i2c", "scan", pullups=True, speed=2)
+    assert status == 200, body
+    assert [item["label"] for item in body["result"]["items"]] == ["0x50", "0x68"]
+
+
 def test_a_register_read(client):
     connect(client)
     status, body = run(client, "i2c", "read_register", address="68", register="10", count=4)

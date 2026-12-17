@@ -795,6 +795,10 @@ class DeviceSession:
             if mode_name is None:
                 return None  # the connection panel works without a device
             raise BusPirateError("not connected — pick a port and connect first")
+        if self._mode is not None and not getattr(self._mode, "_active", True):
+            # Closed under us: a HiZ tapped on the Bit Pirate's touch screen.
+            self._mode = None
+            self.mode_name = None
         if self.mode_name == mode_name:
             return self._mode
         if self._mode is not None:
