@@ -123,6 +123,36 @@ DIO = CliMode(
     ),
 )
 
+# Controllers/LedController.cpp. Its data and clock pins are fixed at build
+# time (LED_DATA_PIN 15 = loom IO7 on the dock); config asks only for the
+# strip length and brightness. This build drives WS2812 only (no
+# ENABLE_FASTLED_PROTOCOL_SWITCHES): a 3-wire strip, so the clock pin (IO6)
+# is never wired. A strip runs on 5V, not VIO.
+LED = CliMode(
+    id="led_cli",
+    title="LED strip",
+    cli_name="led",
+    group="Buses",
+    blurb="Light a WS2812 / NeoPixel strip on IO7 (GPIO15): fill it with a colour or reset it.",
+    doc="bitpirate-wiki/10-led",
+    wires=(
+        (loom_pin(7), "DATA / DIN", "the strip's data input"),
+        ("5V", "5V", "from the DevKit or dock 5V pin, never VIO"),
+    ),
+    vio_supply=False,
+    commands=(
+        CliCommand("fill", "Fill", "fill {colour}", (
+            # handleFill / parseFlexibleColor also takes hex RGB; a short
+            # list keeps it one click.
+            CliParam("colour", "enum", "Colour", default="red", choices=[
+                {"value": c, "label": c.capitalize()}
+                for c in ("red", "green", "blue", "white", "orange", "purple")
+            ]),
+        )),
+        CliCommand("reset", "Reset", "reset", help="All LEDs back to off"),
+    ),
+)
+
 # Controllers/JtagController.cpp. Its config asks for the pins to scan as one
 # space-separated list (handleConfig, UserInputManager readValidatedPinGroup);
 # "scan" alone only prints its usage, so SWD and JTAG are separate commands.
@@ -210,7 +240,7 @@ BLUETOOTH = CliMode(
 )
 
 #: In menu order.
-MODES: Tuple[CliMode, ...] = (ONEWIRE, DIO, JTAG, WIFI, BLUETOOTH)
+MODES: Tuple[CliMode, ...] = (ONEWIRE, DIO, LED, JTAG, WIFI, BLUETOOTH)
 
 _ADDRESS = CliParam("address", "hex", "Address", default=0x50, minimum=0,
                     maximum=0x7F, help="7-bit, e.g. 50")

@@ -128,8 +128,9 @@ def _wiring(mode: CliMode) -> List[Wire]:
     rows = [Wire("GND", loom_colour("GND"), "GND", "always connect this first")]
     rows += [Wire(signal, loom_colour(signal), target, note)
              for signal, target, note in mode.wires]
-    rows.append(Wire(VOUT_PIN, loom_colour(VOUT_PIN), "VCC",
-                     "the voltage set on the dock's slide switch"))
+    if mode.vio_supply:
+        rows.append(Wire(VOUT_PIN, loom_colour(VOUT_PIN), "VCC",
+                         "the voltage set on the dock's slide switch"))
     return rows
 
 

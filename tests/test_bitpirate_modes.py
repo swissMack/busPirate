@@ -21,9 +21,9 @@ def _all_commands():
 
 
 def test_the_first_batch_is_these_modes_in_menu_order():
-    assert [m.id for m in MODES] == ["onewire_cli", "dio", "jtag", "wifi", "bluetooth"]
+    assert [m.id for m in MODES] == ["onewire_cli", "dio", "led_cli", "jtag", "wifi", "bluetooth"]
     assert {m.id: m.group for m in MODES} == {
-        "onewire_cli": "Buses", "dio": "Buses", "jtag": "Buses",
+        "onewire_cli": "Buses", "dio": "Buses", "led_cli": "Buses", "jtag": "Buses",
         "wifi": "Wireless", "bluetooth": "Wireless",
     }
     assert set(EXTRA_ACTIONS) == {"i2c", "uart"}
@@ -411,3 +411,33 @@ def _session(client):
             if type(value).__name__ == "DeviceSession":
                 return value
     raise AssertionError("no session")
+
+
+# -- LED strip (touch-screen plan Task 1) -------------------------------------
+
+
+def test_led_mode_wires_use_io7_white_and_no_clock():
+    from buspirate.boards.bitpirate_modes import LED, loom_colour, loom_pin
+
+    assert LED.wires[0][0] == loom_pin(7)
+    assert loom_colour(loom_pin(7)) == "white"
+    assert not any("CLK" in w[1] or "CLOCK" in w[1] for w in LED.wires)
+    assert not any(w[0] == loom_pin(6) for w in LED.wires)
+
+
+def test_led_panel_powers_the_strip_from_5v_not_vio():
+    from buspirate.boards.bitpirate_modes import LED, VOUT_PIN
+    from buspirate.web.panels.cli_modes import _wiring
+
+    rows = [(w.signal, w.target) for w in _wiring(LED)]
+    assert rows[0] == ("GND", "GND")
+    assert ("5V", "5V") in rows
+    assert all(signal != VOUT_PIN for signal, _ in rows)
+    assert len(rows) == 3
+
+
+def test_led_fill_and_reset_run_on_the_simulator(bp, fake):
+    mode = bp.cli_mode(_BY_ID["led_cli"])
+    assert fake.mode == "LED"
+    mode.run("fill red")
+    assert any("Reset all LEDs" in line for line in mode.run("reset"))

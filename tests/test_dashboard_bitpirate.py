@@ -224,3 +224,11 @@ def test_disconnect_leaves_it_in_hiz(client):
     status, _ = run(client, "connection", "disconnect")
     assert status == 200
     assert fake.mode == "HIZ"
+
+
+def test_the_led_strip_panel_shows_its_three_wires(client):
+    connect(client)
+    led = panels(client)["led_cli"]
+    rows = [(w["signal"], w["colour"]) for w in led["wiring"]]
+    assert len(rows) == 3
+    assert ("IO7 (GPIO15)", "white") in rows

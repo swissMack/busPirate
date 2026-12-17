@@ -94,6 +94,9 @@ class ModesMixin:
         # States/GlobalState.h defaults, ONEWIRE_PIN from [env:s3-devkit].
         self.settings["1WIRE"] = {"Data GPIO": "6"}
         self.settings["JTAG"] = {"GPIOs to scan (SWD/JTAG)": "1 3 5 7 9"}
+        # LedController handleConfig; GlobalState ledLength 1, ledBrightness 128.
+        self.settings["LED"] = {"Number of LEDs (1-128)": "1", "Brightness (0\u2013255)": "128"}
+        self.led_colour: Optional[str] = None
         #: Lines printed when Enter ends the running stream.
         self._stream_stop: List[str] = []
 
@@ -117,7 +120,7 @@ class ModesMixin:
     def _mode_command(self, root: str, rest: str) -> bool:
         """Run a command of the modes here; False when it is not one of them."""
         handler = {
-            "1WIRE": self._onewire, "DIO": self._dio, "JTAG": self._jtag,
+            "1WIRE": self._onewire, "DIO": self._dio, "JTAG": self._jtag, "LED": self._led,
             "WIFI": self._wifi, "BLUETOOTH": self._bluetooth,
         }.get(self.mode)
         if handler is not None:
@@ -134,6 +137,9 @@ class ModesMixin:
     def _config_after(self, mode: str) -> List[str]:
         if mode == "1WIRE":
             return ["OneWire configured.", ""]
+        if mode == "LED":
+            return ["Current protocol: 'WS2812'", "You can change it with 'setprotocol'",
+                    "LEDs configured.", ""]
         if mode == "JTAG":
             pins = self.settings["JTAG"]["GPIOs to scan (SWD/JTAG)"].split()
             # JtagController.cpp handleConfig.
@@ -264,6 +270,19 @@ class ModesMixin:
             self._println(f"DIO Reset: GPIO {pin} to INPUT (no pull-up, no PWM).")
 
     # -- Controllers/JtagController.cpp ------------------------------------------
+
+    # -- Controllers/LedController.cpp ----------------------------------------
+
+    def _led(self, root: str, rest: str) -> None:
+        if root == "config":
+            self._configure("LED")
+        elif root == "fill":
+            self.led_colour = rest.strip() or None  # handleFill prints nothing
+        elif root == "reset" and not rest.strip():
+            self.led_colour = None
+            self._println("LED: Reset all LEDs to default.")
+        else:
+            self._unknown()
 
     def _jtag(self, root: str, rest: str) -> None:
         if root == "config":
