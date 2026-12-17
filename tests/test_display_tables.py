@@ -39,3 +39,36 @@ def test_text_colour_readable():
 def test_dark_bands_get_an_outline():
     assert gen.outline_colour(gen.SHADES["black"]) != 0x000000
     assert gen.outline_colour(gen.SHADES["yellow"]) == 0x000000
+
+
+# -- guides and hidden pins (plan Task 2) --------------------------------------
+
+
+def test_guides_cover_five_modes_and_no_led_clock():
+    text = gen.render()
+    for mode in ("I2C", "SPI", "UART", "1WIRE", "LED"):
+        assert f'{{"{mode}", ' in text, mode
+    assert '{"LED", "CLOCK"}' in text
+
+
+def test_every_guide_starts_with_gnd():
+    for mode, _title, steps in gen.guides():
+        assert steps[0][0] == "GND", mode
+
+
+def test_i2c_guide_is_the_apps_i2c_panel():
+    from buspirate.boards.bitpirate import BOARD
+
+    panel = [(BOARD.wiring["panels"]["i2c"]["wiring"][i]["target"]) for i in range(4)]
+    steps = dict((m, s) for m, _t, s in gen.guides())["I2C"]
+    assert [s[0] for s in steps] == ["GND", "IO0", "IO1", "VOUT"]
+    assert sorted(s[1] for s in steps) == sorted(panel)
+
+
+def test_led_guide_is_powered_from_5v():
+    steps = dict((m, s) for m, _t, s in gen.guides())["LED"]
+    assert [s[0] for s in steps] == ["GND", "IO7", "5V"]
+
+
+def test_c_strings_are_escaped():
+    assert gen.c_string('say "hi" \\ there') == '"say \\"hi\\" \\\\ there"'

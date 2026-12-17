@@ -25,4 +25,51 @@ constexpr LoomWire LOOM[10] = {
     {"VOUT", -2, {"red", 0xE53935, 0x000000, 0x000000}},
 };
 
+struct Step { const char* io; const char* target; const char* note; };
+struct Guide { const char* mode; const char* title; const Step* steps; uint8_t count; };
+
+constexpr Step STEPS_I2C[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "SDA", "data, both directions"},
+    {"IO1", "SCL", "clock"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch: 5V, 3V3 or 1V8"},
+};
+constexpr Step STEPS_SPI[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO6", "SCK / CLK", "clock"},
+    {"IO7", "DI / MOSI", "Bit Pirate out, chip in"},
+    {"IO4", "DO / MISO", "chip out, Bit Pirate in"},
+    {"IO5", "CS / SS", "active low"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch: 5V, 3V3 or 1V8"},
+};
+constexpr Step STEPS_UART[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO4", "RX", "the Bit Pirate's TX drives the target's receive pin"},
+    {"IO5", "TX", "the Bit Pirate's RX listens to the target's transmit pin"},
+};
+constexpr Step STEPS_ONEWIRE[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "DATA", "with a 4k7 pull-up to VIO; most parts need one"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+};
+constexpr Step STEPS_LED[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO7", "DATA / DIN", "the strip's data input"},
+    {"5V", "5V", "from the DevKit or dock 5V pin, never VIO"},
+};
+
+// Firmware mode name (ModeEnumMapper) -> its step-by-step guide, GND first.
+constexpr Guide GUIDES[5] = {
+    {"I2C", "I2C", STEPS_I2C, 4},
+    {"SPI", "SPI", STEPS_SPI, 6},
+    {"UART", "UART", STEPS_UART, 3},
+    {"1WIRE", "1-Wire", STEPS_ONEWIRE, 3},
+    {"LED", "LED strip", STEPS_LED, 3},
+};
+
+// Mapping signals hidden per mode (signals the mode does not use on this build).
+constexpr const char* HIDDEN[1][2] = {
+    {"LED", "CLOCK"},
+};
+
 }  // namespace wiring
