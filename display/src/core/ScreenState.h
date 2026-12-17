@@ -60,6 +60,11 @@ public:
     // Pick's button and the board page's title: "Board", "Board: I2C", or
     // "Board: I2C (last seen)" while the link is down.
     std::string boardLabel() const;
+    // Board page: is VOUT part of this mode's wiring? Not when its guide
+    // has no VOUT step (LED takes 5V, UART none); modes without a guide keep it.
+    bool voutUsed() const;
+    // Board page footnote when a pin is off the loom, else "".
+    std::string overviewNote() const;
     size_t overviewPage() const { return page; }
     size_t overviewPages() const;
 

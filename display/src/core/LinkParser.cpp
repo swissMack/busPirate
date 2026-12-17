@@ -43,6 +43,9 @@ std::optional<LinkMsg> LinkParser::feed(char c) {
         return std::nullopt;
     }
     line += c;
+    // A new "BP1|" inside the line: what came before was a cut-off line or
+    // noise with no newline. Start again from it.
+    if (line.size() > 4 && line.compare(line.size() - 4, 4, "BP1|") == 0) line.erase(0, line.size() - 4);
     return std::nullopt;
 }
 

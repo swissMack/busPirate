@@ -146,6 +146,22 @@ std::string ScreenState::boardStatus() const {
     return "Board: " + mode + " - set " + want + " on the Bit Pirate";
 }
 
+bool ScreenState::voutUsed() const {
+    for (const auto& g : wiring::GUIDES) {
+        if (mode != g.mode) continue;
+        for (uint8_t i = 0; i < g.count; ++i)
+            if (std::string(g.steps[i].io) == "VOUT") return true;
+        return false;
+    }
+    return true;
+}
+
+std::string ScreenState::overviewNote() const {
+    for (const auto& p : livePins)
+        if (p.wire == nullptr) return "Grey GPIO: not on the loom - use the DevKit pin";
+    return "";
+}
+
 std::string ScreenState::boardLabel() const {
     if (mode.empty()) return "Board";
     return "Board: " + mode + (isLinked ? "" : " (last seen)");

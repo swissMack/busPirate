@@ -206,7 +206,7 @@ class CliTransport:
         waiting = bytearray()
         with self._alive():
             while getattr(serial, "in_waiting", 0):
-                chunk = serial.read(256)
+                chunk = serial.read(serial.in_waiting)  # never wait for more
                 if not chunk:
                     break
                 waiting += chunk

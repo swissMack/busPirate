@@ -64,6 +64,14 @@ void test_parser_drops_overlong() {
     TEST_ASSERT_TRUE(all[0].kind == LinkMsg::Heartbeat);
 }
 
+void test_parser_restarts_at_a_new_prefix() {
+    LinkParser p;  // a line cut by an unplug runs into the next one
+    auto all = feedAll(p, "BP1|MODE|I2C|SDA GPBP1|HB\ngarbageBP1|HB\n");
+    TEST_ASSERT_EQUAL(2, all.size());
+    TEST_ASSERT_TRUE(all[0].kind == LinkMsg::Heartbeat);
+    TEST_ASSERT_TRUE(all[1].kind == LinkMsg::Heartbeat);
+}
+
 // -- LoomMap ------------------------------------------------------------------
 
 void test_loom_maps_gpio13_to_io0_orange() {
@@ -275,6 +283,26 @@ void test_board_label_says_last_seen_when_unlinked() {
     TEST_ASSERT_EQUAL_STRING("Board: I2C", s.boardLabel().c_str());
 }
 
+void test_board_page_vout_follows_the_guide() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);
+    TEST_ASSERT_TRUE(s.voutUsed());
+    s.onMsg(msg("BP1|MODE|LED|DATA GPIO 15|CLOCK GPIO 16"), 0);
+    TEST_ASSERT_FALSE(s.voutUsed());  // the strip takes 5V, never VOUT
+    s.onMsg(msg("BP1|MODE|UART|TX GPIO 18|RX GPIO 17"), 0);
+    TEST_ASSERT_FALSE(s.voutUsed());  // the app's UART wiring has no supply wire
+    s.onMsg(msg("BP1|MODE|JTAG|SCAN GPIO 4|SCAN GPIO 5"), 0);
+    TEST_ASSERT_TRUE(s.voutUsed());   // no guide: keep it lit
+}
+
+void test_board_page_notes_pins_off_the_loom() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|I2C|SDA GPIO 13|SCL GPIO 12"), 0);
+    TEST_ASSERT_EQUAL_STRING("", s.overviewNote().c_str());
+    s.onMsg(msg("BP1|MODE|JTAG|SCAN GPIO 4|SCAN GPIO 5"), 0);
+    TEST_ASSERT_EQUAL_STRING("Grey GPIO: not on the loom - use the DevKit pin", s.overviewNote().c_str());
+}
+
 void test_adapter_screen_then_mode_change_goes_to_overview() {
     ScreenState s;
     s.onMsg(msg("BP1|MODE|HIZ"), 0);
@@ -341,6 +369,7 @@ int main(int, char**) {
     RUN_TEST(test_parser_crlf_and_conn);
     RUN_TEST(test_parser_ignores_noise);
     RUN_TEST(test_parser_drops_overlong);
+    RUN_TEST(test_parser_restarts_at_a_new_prefix);
     RUN_TEST(test_loom_maps_gpio13_to_io0_orange);
     RUN_TEST(test_loom_unknown_gpio);
     RUN_TEST(test_led_hides_clock);
@@ -358,6 +387,8 @@ int main(int, char**) {
     RUN_TEST(test_adapter_screen_then_mode_change_goes_to_overview);
     RUN_TEST(test_show_overview_from_pick);
     RUN_TEST(test_board_label_says_last_seen_when_unlinked);
+    RUN_TEST(test_board_page_vout_follows_the_guide);
+    RUN_TEST(test_board_page_notes_pins_off_the_loom);
     RUN_TEST(test_hiz_pending_can_be_left);
     RUN_TEST(test_wired_rows_light_the_guide_pins);
     RUN_TEST(test_wired_board_status);

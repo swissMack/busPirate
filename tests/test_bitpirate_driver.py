@@ -331,3 +331,36 @@ def test_help_lists_the_commands(fake):
     screen = type_line(fake, "help")
     assert "General commands:" in screen
     assert screen[-1] == "HIZ> "
+
+
+def test_the_screen_hiz_check_reads_only_what_is_waiting():
+    # Asking for more than is waiting would wait out the port timeout before
+    # every command.
+    from buspirate.bitpirate.cli import CliTransport
+
+    class Port:
+        def __init__(self):
+            self.data = bytearray(b"\r\nok")
+            self.asked = []
+
+        @property
+        def in_waiting(self):
+            return len(self.data)
+
+        def read(self, n):
+            self.asked.append(n)
+            out = bytes(self.data[:n])
+            del self.data[:n]
+            return out
+
+    class Link:
+        serial = Port()
+
+        def _notify(self, direction, data):
+            pass
+
+    link = Link()
+    cli = CliTransport(link)
+    cli.mode = "I2C"
+    cli._check_screen_hiz()  # no HIZ> waiting: nothing raised
+    assert link.serial.asked == [4]

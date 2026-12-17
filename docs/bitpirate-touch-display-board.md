@@ -45,8 +45,9 @@ USB-C at the bottom):
 
 ## Link to the Bit Pirate
 
-The pins printed **TX** (GPIO 43) and **RX** (GPIO 44), UART0, which is free
-because the console is on USB. Three wires, never 3V3 or 5V between the
+The pins printed **TX** (GPIO 43) and **RX** (GPIO 44): UART0's usual pins,
+free because the console is on USB; the screen firmware drives them with
+`Serial1`. Three wires, never 3V3 or 5V between the
 boards:
 
 | Screen (printed) | | Bit Pirate DevKit |

@@ -83,8 +83,10 @@ void topBar(lv_obj_t* scr, const std::string& title, bool modesButton) {
 }
 
 // Ten wire bands: two columns of five in landscape, one column in portrait.
+// `livePower`: the board page, where GND is always lit and VOUT when the
+// mode's wiring uses it; the wiring page lights only the guide's own rows.
 void bandGrid(lv_obj_t* scr, const std::vector<core::PinRow>& rows, size_t first, lv_coord_t room,
-              bool dimUnusedIo) {
+              bool livePower) {
     const int cols = portrait() ? 1 : 2;
     const int perCol = core::ROWS_PER_PAGE / cols;
     const lv_coord_t bw = (W - 2 * MARGIN - (cols - 1) * 8) / cols;
@@ -93,8 +95,9 @@ void bandGrid(lv_obj_t* scr, const std::vector<core::PinRow>& rows, size_t first
     for (size_t i = 0; i < core::ROWS_PER_PAGE && first + i < rows.size(); ++i) {
         const auto& r = rows[first + i];
         std::string io = r.wire ? r.wire->io : "GPIO " + std::to_string(r.gpio);
-        // GND and VOUT are always wired on the board page; an IO is dimmed when unused.
-        bool used = !r.signal.empty() || (dimUnusedIo && r.wire && r.wire->gpio < 0);
+        const bool gnd = r.wire && std::string(r.wire->io) == "GND";
+        const bool vout = r.wire && std::string(r.wire->io) == "VOUT";
+        bool used = !r.signal.empty() || (livePower && (gnd || (vout && st->voutUsed())));
         lv_obj_t* band = wireBand(scr, r.wire, io.c_str(), r.signal.c_str(), used, bw, bh, font, false);
         lv_obj_set_pos(band, MARGIN + (i / perCol) * (bw + 8), BAR + 4 + (i % perCol) * pitch);
     }
@@ -152,7 +155,15 @@ void drawOverview(lv_obj_t* scr) {
         title += " (" + std::to_string(st->overviewPage() + 1) + "/" + std::to_string(st->overviewPages()) + ")";
     topBar(scr, title, true);
 
-    bandGrid(scr, st->overviewRows(), st->overviewPage() * core::ROWS_PER_PAGE, H - BAR - 6, true);
+    const std::string note = st->overviewNote();
+    const lv_coord_t room = H - BAR - 6 - (note.empty() ? 0 : 20);
+    bandGrid(scr, st->overviewRows(), st->overviewPage() * core::ROWS_PER_PAGE, room, true);
+    if (!note.empty()) {
+        lv_obj_t* l = label(scr, note.c_str(), &lv_font_montserrat_14, MUTED);
+        lv_obj_set_width(l, W - 2 * MARGIN);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_pos(l, MARGIN, BAR + 6 + room);
+    }
 }
 
 // End of a guide: that guide's pins on the loom, and how the board compares.

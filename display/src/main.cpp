@@ -79,7 +79,7 @@ void loop() {
         send("BP1|HELLO");
     }
 
-    // Turn the picture with the board (landscape only), every 100 ms.
+    // Turn the picture with the board (all four ways), every 100 ms.
     static core::Orientation orientation;
     static uint32_t lastImu = 0;
     if (now - lastImu >= 100) {
