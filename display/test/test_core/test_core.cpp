@@ -335,6 +335,22 @@ void test_can_wiring_page_and_board_status() {
     TEST_ASSERT_EQUAL_STRING("Board: CAN - matches", s.boardStatus().c_str());
 }
 
+void test_dio_board_page_shows_the_pins_dio_touched() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|DIO"), 0);
+    TEST_ASSERT_TRUE(s.screen() == core::Screen::Overview);
+    s.onMsg(msg("BP1|MODE|DIO|OUT GPIO 12|PWM GPIO 13"), 10);
+    TEST_ASSERT_TRUE(s.screen() == core::Screen::Overview);  // same mode: stays put
+    std::string io0, io1;
+    for (const auto& r : s.overviewRows()) {
+        if (r.wire && std::string(r.wire->io) == "IO0") io0 = r.signal;
+        if (r.wire && std::string(r.wire->io) == "IO1") io1 = r.signal;
+    }
+    TEST_ASSERT_EQUAL_STRING("PWM", io0.c_str());  // GPIO 13
+    TEST_ASSERT_EQUAL_STRING("OUT", io1.c_str());  // GPIO 12
+    TEST_ASSERT_EQUAL_STRING("", s.overviewNote().c_str());
+}
+
 void test_adapter_screen_then_mode_change_goes_to_overview() {
     ScreenState s;
     s.onMsg(msg("BP1|MODE|HIZ"), 0);
@@ -424,6 +440,7 @@ int main(int, char**) {
     RUN_TEST(test_every_bit_pirate_mode_with_wires_has_a_guide);
     RUN_TEST(test_jtag_wiring_page_lights_all_eight_wires);
     RUN_TEST(test_can_wiring_page_and_board_status);
+    RUN_TEST(test_dio_board_page_shows_the_pins_dio_touched);
     RUN_TEST(test_hiz_pending_can_be_left);
     RUN_TEST(test_wired_rows_light_the_guide_pins);
     RUN_TEST(test_wired_board_status);

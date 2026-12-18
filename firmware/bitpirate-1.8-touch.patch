@@ -306,8 +306,133 @@ index 42ddd9ed..a3e102a3 100644
      // Status OLED on its own two GPIOs; boards without the flags keep the
      // plain LED view.
      OledView oledView{OLED_SDA_PIN, OLED_SCL_PIN};
+diff --git a/src/Controllers/DioController.cpp b/src/Controllers/DioController.cpp
+index 4ffadcb2..26952514 100644
+--- a/src/Controllers/DioController.cpp
++++ b/src/Controllers/DioController.cpp
+@@ -84,22 +84,26 @@ void DioController::handleSetPin(const TerminalCommand& cmd) {
+     switch (c) {
+         case 'I':
+             pinService.setInput(pin);
++            roles.set(pin, "IN");
+             terminalView.println("DIO Set: GPIO " + std::to_string(pin) + " set to INPUT");
+             break;
+         case 'O':
+             pinService.setOutput(pin);
++            roles.set(pin, "OUT");
+             terminalView.println("DIO Set: GPIO " + std::to_string(pin) + " set to OUTPUT");
+             break;
+         case 'H':
+         case '1':
+             pinService.setOutput(pin);
+             pinService.setHigh(pin);
++            roles.set(pin, "HIGH");
+             terminalView.println("DIO Set: Pin " + std::to_string(pin) + " set to HIGH");
+             break;
+         case 'L':
+         case '0':
+             pinService.setOutput(pin);
+             pinService.setLow(pin);
++            roles.set(pin, "LOW");
+             terminalView.println("DIO Set: Pin " + std::to_string(pin) + " set to LOW");
+             break;
+         default:
+@@ -359,6 +363,7 @@ void DioController::handlePullup(const TerminalCommand& cmd) {
+     int pin = argTransformer.toUint8(cmd.getSubcommand());
+     if (!isPinAllowed(pin, "Pullup")) return;
+     pinService.setInputPullup(pin);
++    roles.set(pin, "PULLUP");
+ 
+     terminalView.println("DIO Pullup: Set on GPIO " + std::to_string(pin));
+ }
+@@ -375,6 +380,7 @@ void DioController::handlePulldown(const TerminalCommand& cmd) {
+     int pin = argTransformer.toUint8(cmd.getSubcommand());
+     if (!isPinAllowed(pin, "Pulldown")) return;
+     pinService.setInputPullDown(pin);
++    roles.set(pin, "PULLDOWN");
+ 
+     terminalView.println("DIO Pulldown: Set on GPIO " + std::to_string(pin));
+ }
+@@ -479,6 +485,7 @@ void DioController::handlePwm(const TerminalCommand& cmd) {
+          return;
+     }
+ 
++    roles.set(pin, "PWM");
+     terminalView.println("\nDIO PWM: GPIO " + std::to_string(pin) +
+                          " (" + std::to_string(freq) + "Hz, " +
+                          std::to_string(duty) + "% duty)... Use 'reset " + 
+@@ -582,6 +589,7 @@ void DioController::handleTogglePin(const TerminalCommand& cmd) {
+     
+     uint8_t pin = argTransformer.toUint8(cmd.getSubcommand());
+     if (!isPinAllowed(pin, "Toggle")) return;
++    roles.set(pin, "OUT");  // left driven when it ends
+ 
+     uint32_t intervalMs = argTransformer.toUint32(args[0]);
+     
+@@ -641,6 +649,7 @@ void DioController::handleResetPin(const TerminalCommand& cmd) {
+ 
+     // Reset Pullup
+     pinService.setInput(pin);
++    roles.clear(pin);
+ 
+     terminalView.println("DIO Reset: GPIO " + std::to_string(pin) + " to INPUT (no pull-up, no PWM).");
+ }
+@@ -662,6 +671,7 @@ void DioController::handleServo(const TerminalCommand& cmd) {
+ 
+     uint8_t angle = argTransformer.parseHexOrDec(cmd.getArgs());
+     pinService.setServoAngle(pin, angle);
++    roles.set(pin, "SERVO");
+     terminalView.println("DIO Servo: Set GPIO " + std::to_string(pin) + 
+                          " to angle " + std::to_string(angle) + 
+                          "... Use 'reset " + std::to_string(pin) + "' to stop.");
+@@ -684,6 +694,7 @@ void DioController::handlePulse(const TerminalCommand& cmd) {
+ 
+     uint8_t pin = argTransformer.parseHexOrDec(cmd.getSubcommand());
+     if (!isPinAllowed(pin, "Pulse")) return;
++    roles.set(pin, "OUT");  // left driven when it ends
+ 
+     uint32_t durationUs = argTransformer.toUint32(cmd.getArgs());
+ 
+@@ -726,6 +737,7 @@ void DioController::handleJamPin(const TerminalCommand& cmd) {
+ 
+     uint8_t pin = argTransformer.toUint8(cmd.getSubcommand());
+     if (!isPinAllowed(pin, "Jam")) return;
++    roles.set(pin, "OUT");  // left driven when it ends
+ 
+ 
+     if (args.size() >= 1 && argTransformer.isValidNumber(args[0])) {
+diff --git a/src/Controllers/DioController.h b/src/Controllers/DioController.h
+index da22285b..10c3fa57 100644
+--- a/src/Controllers/DioController.h
++++ b/src/Controllers/DioController.h
+@@ -13,6 +13,7 @@
+ #include "Transformers/ArgTransformer.h"
+ #include "Managers/UserInputManager.h"
+ #include "Shells/HelpShell.h"
++#include "Transformers/DioPinRoles.h"
+ 
+ class DioController {
+ public:
+@@ -24,6 +25,9 @@ public:
+ 
+     // Build GPIO and pull configuration lines
+     std::vector<std::string> buildPullConfigLines();
++    // The pins DIO commands have touched, as "PWM GPIO 13" lines for the screens.
++    std::vector<std::string> pinLines() const { return roles.lines(); }
++    void clearPinRoles() { roles.clearAll(); }
+ 
+ private:
+     ITerminalView& terminalView;
+@@ -35,6 +39,7 @@ private:
+     HelpShell& helpShell;
+     UserInputManager& userInputManager;
+     GlobalState& state = GlobalState::getInstance();
++    DioPinRoles roles;
+ 
+     // Read digital value from a pin
+     void handleReadPin(const TerminalCommand& cmd);
 diff --git a/src/Dispatchers/ActionDispatcher.cpp b/src/Dispatchers/ActionDispatcher.cpp
-index 207a5bf3..e131d646 100644
+index 207a5bf3..b39058fc 100644
 --- a/src/Dispatchers/ActionDispatcher.cpp
 +++ b/src/Dispatchers/ActionDispatcher.cpp
 @@ -1,4 +1,5 @@
@@ -340,6 +465,64 @@ index 207a5bf3..e131d646 100644
          const auto mode =
              ModeEnumMapper::toString(state.getCurrentMode());
  
+@@ -134,6 +151,7 @@ void ActionDispatcher::dispatchCommand(const TerminalCommand& cmd) {
+             break;
+         case ModeEnum::DIO:
+             provider.getDioController().handleCommand(cmd);
++            showDioPins();
+             break;
+         case ModeEnum::LED:
+             provider.getLedController().handleCommand(cmd);
+@@ -380,7 +398,8 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
+ 
+     // No pinout for these modes, show some other infos
+     if (newMode == ModeEnum::DIO) {
+-        config.setMappings(provider.getDioController().buildPullConfigLines());
++        config.setMappings(provider.getDioController().pinLines());
++        shownDioLines = config.getMappings();
+     } else if (newMode == ModeEnum::WiFi) {
+         config.setMappings(provider.getWifiController().buildWiFiLines());
+     }
+@@ -389,6 +408,18 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
+     provider.getDeviceView().show(config);
+ }
+ 
++/*
++DIO: show the pins its commands touched, when that changed
++*/
++void ActionDispatcher::showDioPins() {
++    auto lines = provider.getDioController().pinLines();
++    if (lines == shownDioLines) return;
++    shownDioLines = lines;
++    PinoutConfig config = provider.getPinoutTransformer().build(ModeEnum::DIO);
++    config.setMappings(lines);
++    provider.getDeviceView().show(config);
++}
++
+ /*
+ Release mode resources
+ */
+@@ -410,6 +441,9 @@ void ActionDispatcher::releaseMode(ModeEnum currentMode, ModeEnum newMode) {
+         case ModeEnum::TwoWire:
+             provider.getTwoWireController().ensureReleased();
+             break;
++        case ModeEnum::DIO:
++            provider.getDioController().clearPinRoles();
++            break;
+         case ModeEnum::LORA:
+             provider.getLoRaController().ensureReleased();
+             break;
+diff --git a/src/Dispatchers/ActionDispatcher.h b/src/Dispatchers/ActionDispatcher.h
+index 8926e0e0..29619211 100644
+--- a/src/Dispatchers/ActionDispatcher.h
++++ b/src/Dispatchers/ActionDispatcher.h
+@@ -46,4 +46,6 @@ private:
+ 
+     // Release mode resources if needed
+     void releaseMode(ModeEnum currentMode, ModeEnum newMode);
++    void showDioPins();
++    std::vector<std::string> shownDioLines;
+ };
 diff --git a/src/Managers/CommandLineManager.cpp b/src/Managers/CommandLineManager.cpp
 index 0a211f92..d22ffa51 100644
 --- a/src/Managers/CommandLineManager.cpp
@@ -404,6 +587,46 @@ index 00000000..4c341d1e
 +        static std::atomic<bool> requested{false};
 +        return requested;
 +    }
++};
+diff --git a/src/Transformers/DioPinRoles.h b/src/Transformers/DioPinRoles.h
+new file mode 100644
+index 00000000..b1aa91dc
+--- /dev/null
++++ b/src/Transformers/DioPinRoles.h
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++// What DIO is doing with each pin it touched ("PWM", "OUT", "PULLUP"...),
++// as the screens' mapping lines: "PWM GPIO 13", in GPIO order, at most 8
++// (the 8th gets " ..." when there are more). The touch screen lights the
++// loom wire each GPIO is on.
++class DioPinRoles {
++public:
++    static constexpr size_t MAX_LINES = 8;
++
++    void set(uint8_t pin, const std::string& role) { roles[pin] = role; }
++    void clear(uint8_t pin) { roles.erase(pin); }
++    void clearAll() { roles.clear(); }
++
++    std::vector<std::string> lines() const {
++        std::vector<std::string> out;
++        for (const auto& [pin, role] : roles) {
++            if (out.size() == MAX_LINES) {
++                out.back() += " ...";
++                break;
++            }
++            out.push_back(role + " GPIO " + std::to_string(pin));
++        }
++        return out;
++    }
++
++private:
++    std::map<uint8_t, std::string> roles;
 +};
 diff --git a/src/Transformers/RemoteLinkTransformer.cpp b/src/Transformers/RemoteLinkTransformer.cpp
 new file mode 100644
@@ -579,6 +802,65 @@ index 00000000..9811a36a
 +    RUN_TEST(test_a_request_is_taken_once);
 +    RUN_TEST(test_dock_gpios_are_the_loom);
 +}
+diff --git a/test/Transformers/test_DioPinRoles.cpp b/test/Transformers/test_DioPinRoles.cpp
+new file mode 100644
+index 00000000..eb8d3793
+--- /dev/null
++++ b/test/Transformers/test_DioPinRoles.cpp
+@@ -0,0 +1,53 @@
++#include <unity.h>
++
++#include "Transformers/DioPinRoles.h"
++
++namespace dio_pin_roles_tests {
++
++void test_no_roles_no_lines() {
++    DioPinRoles r;
++    TEST_ASSERT_EQUAL(0, r.lines().size());
++}
++
++void test_lines_in_gpio_order_in_the_screens_format() {
++    DioPinRoles r;
++    r.set(13, "PWM");
++    r.set(12, "OUT");
++    r.set(10, "PULLUP");
++    const auto l = r.lines();
++    TEST_ASSERT_EQUAL(3, l.size());
++    TEST_ASSERT_EQUAL_STRING("PULLUP GPIO 10", l[0].c_str());
++    TEST_ASSERT_EQUAL_STRING("OUT GPIO 12", l[1].c_str());
++    TEST_ASSERT_EQUAL_STRING("PWM GPIO 13", l[2].c_str());
++}
++
++void test_a_new_role_replaces_the_old_and_clear_removes() {
++    DioPinRoles r;
++    r.set(13, "PWM");
++    r.set(13, "IN");
++    r.set(12, "OUT");
++    r.clear(12);
++    const auto l = r.lines();
++    TEST_ASSERT_EQUAL(1, l.size());
++    TEST_ASSERT_EQUAL_STRING("IN GPIO 13", l[0].c_str());
++    r.clearAll();
++    TEST_ASSERT_EQUAL(0, r.lines().size());
++}
++
++void test_at_most_eight_lines_then_dots() {
++    DioPinRoles r;
++    for (uint8_t p = 1; p <= 10; ++p) r.set(p, "OUT");
++    const auto l = r.lines();
++    TEST_ASSERT_EQUAL(8, l.size());
++    TEST_ASSERT_EQUAL_STRING("OUT GPIO 8 ...", l[7].c_str());
++}
++
++}  // namespace dio_pin_roles_tests
++
++void runDioPinRolesTests() {
++    using namespace dio_pin_roles_tests;
++    RUN_TEST(test_no_roles_no_lines);
++    RUN_TEST(test_lines_in_gpio_order_in_the_screens_format);
++    RUN_TEST(test_a_new_role_replaces_the_old_and_clear_removes);
++    RUN_TEST(test_at_most_eight_lines_then_dots);
++}
 diff --git a/test/Transformers/test_RemoteLinkTransformer.cpp b/test/Transformers/test_RemoteLinkTransformer.cpp
 new file mode 100644
 index 00000000..589dc39a
@@ -662,7 +944,7 @@ index 00000000..589dc39a
 +    RUN_TEST(test_parse_requests_from_the_screen);
 +}
 diff --git a/test/test_main.cpp b/test/test_main.cpp
-index a95347e1..8114bd5e 100644
+index a95347e1..ad1fbe33 100644
 --- a/test/test_main.cpp
 +++ b/test/test_main.cpp
 @@ -11,6 +11,7 @@
@@ -673,20 +955,22 @@ index a95347e1..8114bd5e 100644
  #include "../src/Boards/Common/Views/OledFrame.cpp"
  #include "../src/Boards/Common/Views/Ssd1309.cpp"
  #include "../src/Transformers/AtTransformer.cpp"
-@@ -68,6 +69,8 @@
+@@ -68,6 +69,9 @@
  #include "Transformers/test_PinoutTransformer.cpp"
  #include "Transformers/test_LcdScreenTransformer.cpp"
  #include "Transformers/test_OledScreenTransformer.cpp"
 +#include "Transformers/test_RemoteLinkTransformer.cpp"
++#include "Transformers/test_DioPinRoles.cpp"
 +#include "States/test_RemoteHizRequest.cpp"
  #include "Views/test_CompositeDeviceView.cpp"
  #include "Views/test_OledFrame.cpp"
  #include "Views/test_Ssd1309.cpp"
-@@ -138,6 +141,8 @@ int main(int, char**) {
+@@ -138,6 +142,9 @@ int main(int, char**) {
      runPinoutTransformerTests();
      runLcdScreenTransformerTests();
      runOledScreenTransformerTests();
 +    runRemoteLinkTransformerTests();
++    runDioPinRolesTests();
 +    runRemoteHizRequestTests();
      runCompositeDeviceViewTests();
      runOledFrameTests();
