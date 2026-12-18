@@ -326,6 +326,20 @@ void test_jtag_wiring_page_lights_all_eight_wires() {
     TEST_ASSERT_EQUAL(8, lit);
 }
 
+void test_led_wiring_page_shows_the_devkit_5v_pin() {
+    // The strip's 5V comes from the DevKit's 5V pin, not the loom: it takes
+    // the unused VOUT slot, lit, so all three wires show.
+    ScreenState s;
+    finishGuide(s, "LED");
+    auto rows = s.wiredRows();
+    TEST_ASSERT_EQUAL(10, rows.size());
+    TEST_ASSERT_EQUAL_STRING("DATA / DIN", rows[7].signal.c_str());  // IO7
+    TEST_ASSERT_EQUAL_STRING("GND", rows[8].signal.c_str());
+    TEST_ASSERT_NULL(rows[9].wire);
+    TEST_ASSERT_EQUAL_STRING("DevKit 5V", rows[9].io.c_str());
+    TEST_ASSERT_EQUAL_STRING("5V", rows[9].signal.c_str());
+}
+
 void test_can_wiring_page_and_board_status() {
     ScreenState s;
     s.onMsg(msg("BP1|MODE|CAN|CS GPIO 17|SCK GPIO 16|SI GPIO 15|SO GPIO 18"), 0);
@@ -439,6 +453,7 @@ int main(int, char**) {
     RUN_TEST(test_board_page_notes_pins_off_the_loom);
     RUN_TEST(test_every_bit_pirate_mode_with_wires_has_a_guide);
     RUN_TEST(test_jtag_wiring_page_lights_all_eight_wires);
+    RUN_TEST(test_led_wiring_page_shows_the_devkit_5v_pin);
     RUN_TEST(test_can_wiring_page_and_board_status);
     RUN_TEST(test_dio_board_page_shows_the_pins_dio_touched);
     RUN_TEST(test_hiz_pending_can_be_left);

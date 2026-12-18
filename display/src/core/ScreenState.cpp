@@ -135,6 +135,17 @@ std::vector<PinRow> ScreenState::wiredRows() const {
             if (std::string(activeGuide->steps[i].io) == w.io) signal = activeGuide->steps[i].target;
         rows.push_back({signal, w.gpio, &w});
     }
+    // A wire from the DevKit itself (the LED strip's 5V) takes the VOUT
+    // slot when the guide leaves VOUT unused. "ANY" (DIO) is not a pin.
+    for (uint8_t i = 0; activeGuide && i < activeGuide->count; ++i) {
+        const auto& step = activeGuide->steps[i];
+        const std::string io = step.io;
+        if (io == "ANY") continue;
+        bool onLoom = false;
+        for (const auto& w : wiring::LOOM) onLoom = onLoom || io == w.io;
+        if (onLoom || !rows.back().signal.empty()) continue;
+        rows.back() = {step.target, rows.back().gpio, nullptr, "DevKit " + io};
+    }
     return rows;
 }
 

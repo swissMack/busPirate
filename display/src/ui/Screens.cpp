@@ -98,7 +98,7 @@ void bandGrid(lv_obj_t* scr, const std::vector<core::PinRow>& rows, size_t first
     const lv_font_t* font = portrait() ? &lv_font_montserrat_14 : &lv_font_montserrat_16;
     for (size_t i = 0; i < core::ROWS_PER_PAGE && first + i < rows.size(); ++i) {
         const auto& r = rows[first + i];
-        std::string io = r.wire ? r.wire->io : "GPIO " + std::to_string(r.gpio);
+        std::string io = r.wire ? r.wire->io : !r.io.empty() ? r.io : "GPIO " + std::to_string(r.gpio);
         const bool gnd = r.wire && std::string(r.wire->io) == "GND";
         const bool vout = r.wire && std::string(r.wire->io) == "VOUT";
         bool used = !r.signal.empty() || (livePower && (gnd || (vout && st->voutUsed())));

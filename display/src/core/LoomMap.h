@@ -14,6 +14,7 @@ struct PinRow {
     std::string signal;               // "SDA"; empty for an unused loom wire
     int gpio;                         // -1 GND, -2 VOUT, as in wiring::LOOM
     const wiring::LoomWire* wire;     // nullptr: this GPIO is not on the loom
+    std::string io = "";              // off the loom: the band's label ("DevKit 5V")
 };
 
 // The mappings that name a GPIO, in the firmware's order, minus the signals
