@@ -131,7 +131,7 @@ const panelText = $("panel").textContent;
 check("I2C panel renders its blurb", panelText.includes("Two wires, many devices"));
 check("wiring block names SDA", panelText.includes("SDA"));
 check("cable caveat is shown", panelText.includes("SparkFun"));
-check("wiring swatch has a colour", $("panel").querySelector(".swatch").getAttribute("style").includes("background"));
+check("wiring rows are bands in the wire's colour", ($("panel").querySelector(".wiring td.band")?.getAttribute("style") || "").includes("background"));
 
 // --- hook-up diagram: the board photo with this panel's pins ringed
 const boardSvg = $("panel").querySelector(".card-img--board");
@@ -188,8 +188,8 @@ check("the credit is shown", $("panel").textContent.includes("Dangerous Prototyp
 // cable's CLK lead is purple — the pink once sampled from the cable card
 // image was the scan, not the wire.
 check("cable colours are the corrected ones",
-  $("panel").querySelector(".swatch").getAttribute("style").includes("#9b59d6"),
-  $("panel").querySelector(".swatch").getAttribute("style"));
+  ($("panel").querySelector(".wiring td.band")?.getAttribute("style") || "").includes("#9b59d6"),
+  $("panel").querySelector(".wiring td.band")?.getAttribute("style"));
 
 const scan = $("panel").querySelector('[data-action="scan"]');
 check("scan form has three inputs", scan.querySelectorAll("input,select").length === 3);
@@ -782,7 +782,23 @@ check("its callouts name the dock header pins", bitCallouts.includes("IO1 (GPIO1
 check("no Bus Pirate reference cards or cable caveat for it",
   $("panel").querySelectorAll(".card-img").length === 1 && !$("panel").textContent.includes("SparkFun"),
   `${$("panel").querySelectorAll(".card-img").length}`);
-check("its wiring table shows the Bus Pirate 6 loom colours", $("panel").querySelectorAll(".wiring .swatch").length >= 4);
+check("its wiring table shows the Bus Pirate 6 loom colours", $("panel").querySelectorAll(".wiring td.band").length >= 4);
+{
+  // The LED strip's 5V comes from the DevKit, not the loom: a dashed slate
+  // band, never IO6's light grey (owner, 2026-12-18).
+  const led = [...$("nav").querySelectorAll("button")].find((b) => b.textContent === "LED strip");
+  check("the Bit Pirate offers the LED strip", Boolean(led));
+  if (led) {
+    led.click();
+    await settle(300);
+    const off = $("panel").querySelector(".wiring td.band--off");
+    check("its power wire is a dashed DevKit 5V band",
+      off && off.textContent.includes("DevKit 5V") && /#37474f/i.test(off.getAttribute("style") || ""),
+      off ? off.outerHTML.slice(0, 160) : "no off-loom band");
+    [...$("nav").children].find((b) => b.textContent === "I2C").click();
+    await settle(300);
+  }
+}
 check("the scan form has no power switch",
   $("panel").querySelector('[data-action="scan"] [name="power"]') === null);
 

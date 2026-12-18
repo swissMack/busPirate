@@ -1343,3 +1343,11 @@ def test_the_bp6_power_panel_points_at_the_bp6_guide():
     from buspirate.web.panels import power6
 
     assert power6.PANEL.doc == "bus-pirate-6"
+
+
+@pytest.mark.parametrize("client", ["v4"], indirect=True)
+def test_state_sends_the_wire_bands(client):
+    # The browser draws each wiring row as a band in the touch screen's shades.
+    bands = client.get("/api/state").json()["wire_bands"]
+    assert bands["grey"]["fill"] == "#9e9e9e"
+    assert bands[""]["outline"] == "dashed"
