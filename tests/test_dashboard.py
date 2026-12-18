@@ -1350,4 +1350,4 @@ def test_state_sends_the_wire_bands(client):
     # The browser draws each wiring row as a band in the touch screen's shades.
     bands = client.get("/api/state").json()["wire_bands"]
     assert bands["grey"]["fill"] == "#9e9e9e"
-    assert bands[""]["outline"] == "dashed"
+    assert bands["devkit"]["outline"] == "dashed"
