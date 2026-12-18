@@ -177,13 +177,18 @@ void drawOverview(lv_obj_t* scr) {
 // End of a guide: that guide's pins on the loom, and how the board compares.
 void drawWired(lv_obj_t* scr) {
     topBar(scr, std::string(st->guide()->title) + " wiring", true);
-    const lv_coord_t room = H - BAR - 30;  // the status line below
-    bandGrid(scr, st->wiredRows(), 0, room, false);
+    // The status line below the bands: one line, or two when it is long
+    // ("Board: HIZ - set Sub-GHz (CC1101) on the Bit Pirate").
     std::string status = st->boardStatus();
+    lv_point_t size;
+    lv_txt_get_size(&size, status.c_str(), &lv_font_montserrat_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const bool twoLines = size.x > W - 2 * MARGIN;
+    const lv_coord_t room = H - BAR - (twoLines ? 48 : 30);
+    bandGrid(scr, st->wiredRows(), 0, room, false);
     bool ok = status.find(" - matches") != std::string::npos;
     lv_obj_t* l = label(scr, status.c_str(), &lv_font_montserrat_16, ok ? 0x43A047 : 0xFDD835);
     lv_obj_set_width(l, W - 2 * MARGIN);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(l, MARGIN, BAR + 6 + room);
 }
 
