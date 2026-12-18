@@ -31,7 +31,7 @@ def test_rows_use_loom_labels_and_start_with_gnd():
     for g in GUIDES:
         assert g.rows[0][0] == "GND", g.mode
         for io, target, note in g.rows:
-            assert io in ("GND", "VOUT", "5V", "ANY") or IO.match(io), (g.mode, io)
+            assert io in ("GND", "VOUT", "DevKit 5V", "ANY") or IO.match(io), (g.mode, io)
             assert target and note, (g.mode, io)
 
 

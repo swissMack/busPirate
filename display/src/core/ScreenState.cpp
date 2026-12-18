@@ -144,7 +144,7 @@ std::vector<PinRow> ScreenState::wiredRows() const {
         bool onLoom = false;
         for (const auto& w : wiring::LOOM) onLoom = onLoom || io == w.io;
         if (onLoom || !rows.back().signal.empty()) continue;
-        rows.back() = {step.target, rows.back().gpio, nullptr, "DevKit " + io};
+        rows.back() = {step.target, rows.back().gpio, nullptr, io};  // "DevKit 5V"
     }
     return rows;
 }

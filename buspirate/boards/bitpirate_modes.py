@@ -137,7 +137,7 @@ LED = CliMode(
     doc="bitpirate-wiki/10-led",
     wires=(
         (loom_pin(7), "DATA / DIN", "the strip's data input"),
-        ("5V", "5V", "from the DevKit or dock 5V pin, never VIO"),
+        ("DevKit 5V", "5V", "from the DevKit's 5V pin, never VIO"),
     ),
     vio_supply=False,
     commands=(

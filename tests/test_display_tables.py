@@ -68,7 +68,7 @@ def test_i2c_guide_is_the_apps_i2c_panel():
 
 def test_led_guide_is_powered_from_5v():
     steps = dict((m, s) for m, _t, s in gen.guides())["LED"]
-    assert [s[0] for s in steps] == ["GND", "IO7", "5V"]
+    assert [s[0] for s in steps] == ["GND", "IO7", "DevKit 5V"]
 
 
 def test_c_strings_are_escaped():

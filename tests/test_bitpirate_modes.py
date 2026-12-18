@@ -431,7 +431,7 @@ def test_led_panel_powers_the_strip_from_5v_not_vio():
 
     rows = [(w.signal, w.target) for w in _wiring(LED)]
     assert rows[0] == ("GND", "GND")
-    assert ("5V", "5V") in rows
+    assert ("DevKit 5V", "5V") in rows
     assert all(signal != VOUT_PIN for signal, _ in rows)
     assert len(rows) == 3
 

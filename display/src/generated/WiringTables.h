@@ -55,7 +55,7 @@ inline constexpr Step STEPS_ONEWIRE[] = {
 inline constexpr Step STEPS_LED[] = {
     {"GND", "GND", "always connect this first"},
     {"IO7", "DATA / DIN", "the strip's data input"},
-    {"5V", "5V", "from the DevKit or dock 5V pin, never VIO"},
+    {"DevKit 5V", "5V", "from the DevKit's 5V pin, never VIO"},
 };
 inline constexpr Step STEPS_HDUART[] = {
     {"GND", "GND", "always connect this first"},
