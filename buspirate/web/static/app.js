@@ -645,10 +645,11 @@ function wiringCard(panel) {
 
 /* One wiring row's signal as a band: the server's shade for its colour
    (state.wireBands, shared with the touch screen), readable text on it, and
-   an outline for dark wires. "" is a wire not on the loom: dashed slate. */
+   an outline for dark wires. "devkit" is a wire not on the loom: dashed
+   slate. A row with no colour ("IO0–IO7") or an unknown one stays plain. */
 function bandCell(wire) {
-  const band = state.wireBands[wire.colour || ""] ||
-    { fill: wire.colour, text: "", outline: "" };
+  const band = state.wireBands[wire.colour || ""];
+  if (!band) return el("td", { class: "sig", text: wire.signal });
   const off = band.outline === "dashed";
   let style = `background:${band.fill};`;
   if (band.text) style += `color:${band.text};`;

@@ -245,3 +245,12 @@ def test_the_led_strip_panel_shows_its_three_wires(client):
     rows = [(w["signal"], w["colour"]) for w in led["wiring"]]
     assert len(rows) == 3
     assert ("IO7 (GPIO15)", "white") in rows
+
+
+def test_the_led_strips_devkit_5v_row_is_marked_off_the_loom(client):
+    connect(client)
+    led = panels(client)["led_cli"]
+    rows = {w["signal"]: w["colour"] for w in led["wiring"]}
+    assert rows["DevKit 5V"] == "devkit"
+    dio = panels(client)["dio"]
+    assert all(w["colour"] != "devkit" for w in dio["wiring"])

@@ -19,9 +19,15 @@ def test_a_hex_colour_keeps_its_own_fill():
 
 
 def test_off_loom_band_is_dashed_slate_not_io6_grey():
-    off = wire_bands()[""]
+    off = wire_bands()["devkit"]
     assert off == {"fill": "#37474f", "text": "#ffffff", "outline": "dashed"}
     assert off["fill"] != band("grey")["fill"]
+
+
+def test_a_row_with_no_colour_is_not_called_off_the_loom():
+    # DIO's "IO0–IO7" row has no single colour, but it is the loom's own
+    # wires: only an explicit "devkit" row is drawn as off the loom.
+    assert "" not in wire_bands()
 
 
 def test_every_cable_colour_has_a_band():

@@ -30,6 +30,9 @@ OUTLINE_GREY = 0x9E9E9E
 #: A wire that is not on the loom (the LED strip's DevKit 5V): dark slate,
 #: far from IO6's light grey (owner, 2026-12-18).
 OFF_LOOM = 0x37474F
+#: The colour key of a wire from the DevKit itself. Distinct from "", which
+#: only means "no single colour" (DIO's "IO0–IO7" row is the loom's own wires).
+OFF_LOOM_KEY = "devkit"
 
 
 def _luminance(rgb: int) -> float:
@@ -79,10 +82,10 @@ def off_loom_band() -> dict:
 
 
 def wire_bands() -> Dict[str, dict]:
-    """Every colour a wiring row can carry -> its band; "" -> the off-loom band."""
+    """Every colour a wiring row can carry -> its band; "devkit" -> the off-loom band."""
     from buspirate.web.wiring import SEEED_CABLE
 
     bands = {name: band(name) for name in SHADES}
     bands.update({hexcode: band(hexcode) for _, hexcode, _ in SEEED_CABLE})
-    bands[""] = off_loom_band()
+    bands[OFF_LOOM_KEY] = off_loom_band()
     return bands

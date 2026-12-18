@@ -38,7 +38,13 @@ LOOM_LABELS: Dict[str, str] = {
 
 
 def loom_colour(pin: str) -> str:
-    """The Bus Pirate 6 loom colour for a dock pin name; '' if it has none."""
+    """The Bus Pirate 6 loom colour for a dock pin name; '' if it has none.
+
+    A DevKit pin ("DevKit 5V") is not on the loom: "devkit", which the app
+    draws as a dashed slate band (wire_bands.OFF_LOOM_KEY).
+    """
+    if pin.startswith("DevKit "):
+        return "devkit"
     return BP6_CABLE.get(LOOM_LABELS.get(pin, ""), "")
 
 

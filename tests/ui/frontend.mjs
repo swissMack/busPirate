@@ -795,9 +795,20 @@ check("its wiring table shows the Bus Pirate 6 loom colours", $("panel").querySe
     check("its power wire is a dashed DevKit 5V band",
       off && off.textContent.includes("DevKit 5V") && /#37474f/i.test(off.getAttribute("style") || ""),
       off ? off.outerHTML.slice(0, 160) : "no off-loom band");
-    [...$("nav").children].find((b) => b.textContent === "I2C").click();
-    await settle(300);
   }
+  // DIO's "IO0–IO7" row is the loom's own wires with no single colour: a
+  // plain cell, never the dashed "from the DevKit" band.
+  const dio = [...$("nav").querySelectorAll("button")].find((b) => b.textContent === "DIO");
+  check("the Bit Pirate offers DIO", Boolean(dio));
+  if (dio) {
+    dio.click();
+    await settle(300);
+    check("DIO's IO0–IO7 row is not drawn as off the loom",
+      $("panel").querySelectorAll(".wiring td.band--off").length === 0,
+      $("panel").querySelector(".wiring")?.outerHTML.slice(0, 200));
+  }
+  [...$("nav").children].find((b) => b.textContent === "I2C").click();
+  await settle(300);
 }
 check("the scan form has no power switch",
   $("panel").querySelector('[data-action="scan"] [name="power"]') === null);
