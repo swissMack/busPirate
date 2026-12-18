@@ -36,7 +36,9 @@ void onNext(lv_event_t*) { st->next(); dirty = true; }
 void onBack(lv_event_t*) { st->back(); dirty = true; }
 void onGesture(lv_event_t*) {
     lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
-    // Only sideways swipes page; up/down belongs to the mode list's scroll.
+    // Only sideways swipes page; up/down belongs to the mode list's scroll,
+    // and the mode list has nothing to page.
+    if (st->screen() == core::Screen::Pick) return;
     if (dir == LV_DIR_LEFT) st->next();
     else if (dir == LV_DIR_RIGHT) st->back();
     else return;
@@ -180,10 +182,10 @@ void drawWired(lv_obj_t* scr) {
     // The status line below the bands: one line, or two when it is long
     // ("Board: HIZ - set Sub-GHz (CC1101) on the Bit Pirate").
     std::string status = st->boardStatus();
+    // Wrapped at the label's width: one line, or two or three in portrait.
     lv_point_t size;
-    lv_txt_get_size(&size, status.c_str(), &lv_font_montserrat_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const bool twoLines = size.x > W - 2 * MARGIN;
-    const lv_coord_t room = H - BAR - (twoLines ? 48 : 30);
+    lv_txt_get_size(&size, status.c_str(), &lv_font_montserrat_16, 0, 0, W - 2 * MARGIN, LV_TEXT_FLAG_NONE);
+    const lv_coord_t room = H - BAR - size.y - 12;
     bandGrid(scr, st->wiredRows(), 0, room, false);
     bool ok = status.find(" - matches") != std::string::npos;
     lv_obj_t* l = label(scr, status.c_str(), &lv_font_montserrat_16, ok ? 0x43A047 : 0xFDD835);
@@ -208,6 +210,10 @@ void drawMessage(lv_obj_t* scr, const std::string& title, const std::string& bod
 }
 
 std::string signature() {
+    // The mode list only shows the Board button: redrawing it for every pin
+    // change would throw away the list's scroll position.
+    if (st->screen() == core::Screen::Pick)
+        return "P|" + st->boardLabel() + (st->linked() ? "|L" : "|-") + linkText();
     std::string s = std::to_string(static_cast<int>(st->screen())) + "|" + st->boardMode() + "|" +
                     std::to_string(st->guideStep()) + "|" + std::to_string(st->overviewPage()) + "|" +
                     (st->linked() ? "L" : "-") + linkText() + "|";

@@ -37,9 +37,9 @@ def test_rows_use_loom_labels_and_start_with_gnd():
 
 def test_io_rows_name_the_gpio_to_type():
     for g in GUIDES:
-        for io, _target, note in g.rows:
+        for io, target, note in g.rows:
             m = IO.match(io)
-            if m:
+            if m and not (g.mode == "CAN" and target == "CS"):  # CS is fixed at build time
                 assert f"type {DOCK_GPIOS[int(m.group(1))]}" in note, (g.mode, io, note)
 
 

@@ -66,7 +66,7 @@ inline constexpr Step STEPS_2WIRE[] = {
     {"IO0", "DATA", "data, both directions; type 13 when asked"},
     {"IO1", "CLK", "clock; type 12 when asked"},
     {"IO2", "RST", "reset; type 11 when asked"},
-    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3 unless the module's pins stay at 3.3 V"},
 };
 inline constexpr Step STEPS_3WIRE[] = {
     {"GND", "GND", "always connect this first"},
@@ -74,13 +74,13 @@ inline constexpr Step STEPS_3WIRE[] = {
     {"IO6", "SK", "clock; type 16 when asked"},
     {"IO7", "DI", "Bit Pirate out, chip in; type 15 when asked"},
     {"IO4", "DO", "chip out, Bit Pirate in; type 18 when asked"},
-    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3 unless the module's pins stay at 3.3 V"},
 };
 inline constexpr Step STEPS_INFRARED[] = {
     {"GND", "GND", "always connect this first"},
     {"IO0", "IR LED", "transmit, through the LED's resistor or driver; type 13 when asked"},
     {"IO1", "RX OUT", "the receiver module's output; type 12 when asked"},
-    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3 unless the module's pins stay at 3.3 V"},
 };
 inline constexpr Step STEPS_JTAG[] = {
     {"GND", "GND", "always connect this first"},
@@ -98,11 +98,11 @@ inline constexpr Step STEPS_I2S[] = {
     {"IO0", "BCLK", "bit clock; type 13 when asked"},
     {"IO1", "LRCLK", "word select; type 12 when asked"},
     {"IO2", "DATA", "audio data; type 11 when asked"},
-    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3 unless the module's pins stay at 3.3 V"},
 };
 inline constexpr Step STEPS_CAN[] = {
     {"GND", "GND", "always connect this first"},
-    {"IO5", "CS", "chip select; type 17 when asked"},
+    {"IO5", "CS", "chip select; fixed at GPIO 17 in the touch build, nothing to type"},
     {"IO6", "SCK", "clock; type 16 when asked"},
     {"IO7", "SI", "Bit Pirate out, chip in; type 15 when asked"},
     {"IO4", "SO", "chip out, Bit Pirate in; type 18 when asked"},
@@ -112,8 +112,10 @@ inline constexpr Step STEPS_ETHERNET[] = {
     {"GND", "GND", "always connect this first"},
     {"IO5", "CS", "chip select; type 17 when asked"},
     {"IO6", "SCK", "clock; type 16 when asked"},
-    {"IO7", "SI", "Bit Pirate out, chip in; type 15 when asked"},
-    {"IO4", "SO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"IO7", "SI", "Bit Pirate out, chip in; type 15 at 'W5500 MOSI GPIO'"},
+    {"IO4", "SO", "chip out, Bit Pirate in; type 18 at 'W5500 MISO GPIO'"},
+    {"IO0", "INT", "interrupt; type 13 at 'W5500 IRQ GPIO'"},
+    {"IO2", "RST", "optional: answer y to 'Use a RESET (RST) GPIO?'; type 11 at 'W5500 RST GPIO'"},
     {"VOUT", "VCC", "set the dock's slide switch to 3V3: this part is 3.3 V only"},
 };
 inline constexpr Step STEPS_SUBGHZ[] = {
@@ -129,7 +131,7 @@ inline constexpr Step STEPS_RFID[] = {
     {"GND", "GND", "always connect this first"},
     {"IO0", "SDA", "set the PN532's switches to I2C; type 13 when asked"},
     {"IO1", "SCL", "clock; type 12 when asked"},
-    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3 unless the module's pins stay at 3.3 V"},
 };
 inline constexpr Step STEPS_RF24[] = {
     {"GND", "GND", "always connect this first"},
@@ -149,8 +151,8 @@ inline constexpr Step STEPS_FM[] = {
 };
 inline constexpr Step STEPS_CELL[] = {
     {"GND", "GND", "always connect this first"},
-    {"IO4", "RX", "the Bit Pirate's TX drives the modem's receive pin; type 18 when asked"},
-    {"IO5", "TX", "the Bit Pirate's RX listens to the modem's transmit pin; type 17 when asked"},
+    {"IO4", "RX", "the Bit Pirate's TX drives the modem's receive pin; type 18 at 'MODEM TX GPIO'"},
+    {"IO5", "TX", "the Bit Pirate's RX listens to the modem's transmit pin; check the modem's logic is 3.3 V, some are 1.8 V; type 17 at 'MODEM RX GPIO'"},
 };
 inline constexpr Step STEPS_LORA[] = {
     {"GND", "GND", "always connect this first"},
@@ -183,7 +185,7 @@ inline constexpr Guide GUIDES[20] = {
     {"JTAG", "JTAG scan", STEPS_JTAG, 9},
     {"I2S", "I2S", STEPS_I2S, 5},
     {"CAN", "CAN (MCP2515)", STEPS_CAN, 6},
-    {"ETHERNET", "Ethernet (W5500)", STEPS_ETHERNET, 6},
+    {"ETHERNET", "Ethernet (W5500)", STEPS_ETHERNET, 8},
     {"SUBGHZ", "Sub-GHz (CC1101)", STEPS_SUBGHZ, 7},
     {"RFID", "RFID (PN532)", STEPS_RFID, 4},
     {"RF24", "nRF24", STEPS_RF24, 7},

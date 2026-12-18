@@ -26,11 +26,18 @@ class LoomGuide(NamedTuple):
 GND: Row = ("GND", "GND", "always connect this first")
 
 
-def _io(n: int, target: str, what: str) -> Row:
-    return (f"IO{n}", target, f"{what}; type {DOCK_GPIOS[n]} when asked")
+def _io(n: int, target: str, what: str, prompt: str = "") -> Row:
+    """An IO row; ``prompt`` names the firmware's question when its words
+    differ from the target's pin name."""
+    where = f"at '{prompt}'" if prompt else "when asked"
+    return (f"IO{n}", target, f"{what}; type {DOCK_GPIOS[n]} {where}")
 
 
-def _vout(note: str = "the voltage set on the dock's slide switch") -> Row:
+#: The Bit Pirate's pins are 3.3 V: a module run from 5 V can pull them to 5 V.
+_VOUT_NOTE = "set the dock's slide switch to 3V3 unless the module's pins stay at 3.3 V"
+
+
+def _vout(note: str = _VOUT_NOTE) -> Row:
     return ("VOUT", "VCC", note)
 
 
@@ -58,12 +65,15 @@ GUIDES: List[LoomGuide] = [
         GND, _io(0, "BCLK", "bit clock"), _io(1, "LRCLK", "word select"),
         _io(2, "DATA", "audio data"), _vout()]),
     LoomGuide("CAN", "CAN (MCP2515)", [
-        GND, _io(5, "CS", "chip select"), _io(6, "SCK", "clock"),
+        GND, ("IO5", "CS", "chip select; fixed at GPIO 17 in the touch build, nothing to type"), _io(6, "SCK", "clock"),
         _io(7, "SI", "Bit Pirate out, chip in"), _io(4, "SO", "chip out, Bit Pirate in"),
         _vout("a 5 V MCP2515 board drives SO at 5 V: use a 3V3 board or a level shifter")]),
     LoomGuide("ETHERNET", "Ethernet (W5500)", [
         GND, _io(5, "CS", "chip select"), _io(6, "SCK", "clock"),
-        _io(7, "SI", "Bit Pirate out, chip in"), _io(4, "SO", "chip out, Bit Pirate in"),
+        _io(7, "SI", "Bit Pirate out, chip in", "W5500 MOSI GPIO"),
+        _io(4, "SO", "chip out, Bit Pirate in", "W5500 MISO GPIO"),
+        _io(0, "INT", "interrupt", "W5500 IRQ GPIO"),
+        _io(2, "RST", "optional: answer y to 'Use a RESET (RST) GPIO?'", "W5500 RST GPIO"),
         _vout(_V33)]),
     LoomGuide("SUBGHZ", "Sub-GHz (CC1101)", [
         GND, _io(6, "SCK", "clock"), _io(4, "MISO", "chip out, Bit Pirate in"),
@@ -80,8 +90,11 @@ GUIDES: List[LoomGuide] = [
         GND, _io(0, "SDA", "data"), _io(1, "SCL", "clock"), _io(2, "RST", "reset"),
         _vout(_V33)]),
     LoomGuide("CELL", "Cellular modem", [
-        GND, _io(4, "RX", "the Bit Pirate's TX drives the modem's receive pin"),
-        _io(5, "TX", "the Bit Pirate's RX listens to the modem's transmit pin")]),
+        # The firmware's prompts name the Bit Pirate's pins: 'MODEM RX GPIO'
+        # is where the Bit Pirate receives, i.e. the modem's TX (review).
+        GND, _io(4, "RX", "the Bit Pirate's TX drives the modem's receive pin", "MODEM TX GPIO"),
+        _io(5, "TX", "the Bit Pirate's RX listens to the modem's transmit pin; "
+            "check the modem's logic is 3.3 V, some are 1.8 V", "MODEM RX GPIO")]),
     LoomGuide("LORA", "LoRa (SX1262)", [
         GND, _io(6, "SCK", "clock"), _io(4, "MISO", "chip out, Bit Pirate in"),
         _io(7, "MOSI", "Bit Pirate out, chip in"), _io(5, "CS", "chip select"),

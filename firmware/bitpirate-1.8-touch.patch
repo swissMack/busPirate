@@ -1,8 +1,8 @@
 diff --git a/platformio.ini b/platformio.ini
-index ea301e3f..1ccb9382 100644
+index ea301e3f..db2b0814 100644
 --- a/platformio.ini
 +++ b/platformio.ini
-@@ -611,6 +611,95 @@ build_flags =
+@@ -611,6 +611,97 @@ build_flags =
    -DJTAG_SCAN_PINS="\"4, 5, 6, 7, 15\""
  
  
@@ -10,6 +10,8 @@ index ea301e3f..1ccb9382 100644
 +; ESP32-S3 DevKit N16 R8 with the touch screen (busPirate display/)
 +; =========================================================
 +[env:s3-devkit-touch]
++; Pin defaults put every mode on the Dock loom as the touch screen's guides
++; wire it (busPirate boards/bitpirate_loom_guides.py, owner 2026-12-18).
 +board = esp32-s3-devkitc1-n16r8
 +board_build.partitions = partitions/app4M_spiffs_12M_16MB.csv
 +lib_deps =
@@ -44,7 +46,7 @@ index ea301e3f..1ccb9382 100644
 +
 +  ; --- HDUART ---
 +  -DHDUART_BAUD=9600
-+  -DHDUART_PIN=17
++  -DHDUART_PIN=18
 +
 +  ; --- I2C ---
 +  ; Bus Pirate 6 loom on the Bit Pirate Dock (VOUT on VIO): SDA loom IO0 = GPIO13,
@@ -58,41 +60,41 @@ index ea301e3f..1ccb9382 100644
 +  -DSPI_CS_PIN=17 -DSPI_CLK_PIN=16 -DSPI_MISO_PIN=18 -DSPI_MOSI_PIN=15
 +
 +  ; --- LoRa SX1262 ---
-+  -DLORA_SCK_PIN=12 -DLORA_MISO_PIN=11 -DLORA_MOSI_PIN=13 -DLORA_CS_PIN=10
-+  -DLORA_RST_PIN=4 -DLORA_BUSY_PIN=5 -DLORA_DIO1_PIN=6
++  -DLORA_SCK_PIN=16 -DLORA_MISO_PIN=18 -DLORA_MOSI_PIN=15 -DLORA_CS_PIN=17
++  -DLORA_RST_PIN=11 -DLORA_BUSY_PIN=12 -DLORA_DIO1_PIN=13
 +
 +  ; --- Infrared ---
-+  -DIR_TX_PIN=4 -DIR_RX_PIN=5
++  -DIR_TX_PIN=13 -DIR_RX_PIN=12
 +
 +  ; --- LED ---
 +  -DLED_DATA_PIN=15 -DLED_CLOCK_PIN=16
 +
 +  ; --- TwoWire ---
-+  -DTWOWIRE_CLK_PIN=12 -DTWOWIRE_IO_PIN=11 -DTWOWIRE_RST_PIN=14
++  -DTWOWIRE_CLK_PIN=12 -DTWOWIRE_IO_PIN=13 -DTWOWIRE_RST_PIN=11
 +
 +  ; --- ThreeWire ---
-+  -DTHREEWIRE_CS_PIN=10 -DTHREEWIRE_SK_PIN=12 -DTHREEWIRE_DI_PIN=13 -DTHREEWIRE_DO_PIN=11
++  -DTHREEWIRE_CS_PIN=17 -DTHREEWIRE_SK_PIN=16 -DTHREEWIRE_DI_PIN=15 -DTHREEWIRE_DO_PIN=18
 +
 +  ; --- I2S ---
-+  -DI2S_BCLK_PIN=42 -DI2S_LRCK_PIN=41 -DI2S_DATA_PIN=2
++  -DI2S_BCLK_PIN=13 -DI2S_LRCK_PIN=12 -DI2S_DATA_PIN=11
 +  -DI2S_SAMPLE_RATE=16000
 +  -DI2S_BITS=16
 +
 +  ; --- CAN ---
-+  -DCAN_CS_PIN=4 -DCAN_SCK_PIN=5 -DCAN_SI_PIN=6 -DCAN_SO_PIN=7
++  -DCAN_CS_PIN=17 -DCAN_SCK_PIN=16 -DCAN_SI_PIN=15 -DCAN_SO_PIN=18
 +  -DCAN_KBPS=125
 +
 +  ; --- ETHERNET (W5500) ---
-+  -DETHERNET_CS_PIN=4 -DETHERNET_CLK_PIN=5 -DETHERNET_MISO_PIN=6 -DETHERNET_MOSI_PIN=7 -DETHERNET_IRQ_PIN=15
++  -DETHERNET_CS_PIN=17 -DETHERNET_CLK_PIN=16 -DETHERNET_MISO_PIN=18 -DETHERNET_MOSI_PIN=15 -DETHERNET_IRQ_PIN=13
 +
 +  ; --- SUBGHZ ---
-+  -DSUBGHZ_CS_PIN=4 -DSUBGHZ_SCK_PIN=5 -DSUBGHZ_SI_PIN=6 -DSUBGHZ_SO_PIN=7 -DSUBGHZ_GDO_PIN=15
++  -DSUBGHZ_CS_PIN=17 -DSUBGHZ_SCK_PIN=16 -DSUBGHZ_SI_PIN=15 -DSUBGHZ_SO_PIN=18 -DSUBGHZ_GDO_PIN=13
 +
 +  ; --- RF24 ---
-+  -DRF24_CSN_PIN=4 -DRF24_CE_PIN=15 -DRF24_SCK_PIN=5 -DRF24_MISO_PIN=7 -DRF24_MOSI_PIN=6
++  -DRF24_CSN_PIN=17 -DRF24_CE_PIN=13 -DRF24_SCK_PIN=16 -DRF24_MISO_PIN=18 -DRF24_MOSI_PIN=15
 +
 +  ; --- JTAG ---
-+  -DJTAG_SCAN_PINS="\"4, 5, 6, 7, 15\""
++  -DJTAG_SCAN_PINS="\"13, 12, 11, 10, 18, 17, 16, 15\""
 +
 +
  ; =========================================================
@@ -307,7 +309,7 @@ index 42ddd9ed..a3e102a3 100644
      // plain LED view.
      OledView oledView{OLED_SDA_PIN, OLED_SCL_PIN};
 diff --git a/src/Controllers/DioController.cpp b/src/Controllers/DioController.cpp
-index 4ffadcb2..26952514 100644
+index 4ffadcb2..89106b67 100644
 --- a/src/Controllers/DioController.cpp
 +++ b/src/Controllers/DioController.cpp
 @@ -84,22 +84,26 @@ void DioController::handleSetPin(const TerminalCommand& cmd) {
@@ -337,7 +339,16 @@ index 4ffadcb2..26952514 100644
              terminalView.println("DIO Set: Pin " + std::to_string(pin) + " set to LOW");
              break;
          default:
-@@ -359,6 +363,7 @@ void DioController::handlePullup(const TerminalCommand& cmd) {
+@@ -156,6 +160,8 @@ void DioController::handleScan(const TerminalCommand& cmd) {
+         if (pull == IPinService::PULL_UP)        pinService.setInputPullup(pin);
+         else if (pull == IPinService::PULL_DOWN) pinService.setInputPullDown(pin);
+         else                                    pinService.setInput(pin);
++        roles.set(pin, pull == IPinService::PULL_UP ? "PULLUP"
++                     : pull == IPinService::PULL_DOWN ? "PULLDOWN" : "IN");
+     }
+ 
+     // Init maps
+@@ -359,6 +365,7 @@ void DioController::handlePullup(const TerminalCommand& cmd) {
      int pin = argTransformer.toUint8(cmd.getSubcommand());
      if (!isPinAllowed(pin, "Pullup")) return;
      pinService.setInputPullup(pin);
@@ -345,7 +356,7 @@ index 4ffadcb2..26952514 100644
  
      terminalView.println("DIO Pullup: Set on GPIO " + std::to_string(pin));
  }
-@@ -375,6 +380,7 @@ void DioController::handlePulldown(const TerminalCommand& cmd) {
+@@ -375,6 +382,7 @@ void DioController::handlePulldown(const TerminalCommand& cmd) {
      int pin = argTransformer.toUint8(cmd.getSubcommand());
      if (!isPinAllowed(pin, "Pulldown")) return;
      pinService.setInputPullDown(pin);
@@ -353,7 +364,7 @@ index 4ffadcb2..26952514 100644
  
      terminalView.println("DIO Pulldown: Set on GPIO " + std::to_string(pin));
  }
-@@ -479,6 +485,7 @@ void DioController::handlePwm(const TerminalCommand& cmd) {
+@@ -479,6 +487,7 @@ void DioController::handlePwm(const TerminalCommand& cmd) {
           return;
      }
  
@@ -361,7 +372,7 @@ index 4ffadcb2..26952514 100644
      terminalView.println("\nDIO PWM: GPIO " + std::to_string(pin) +
                           " (" + std::to_string(freq) + "Hz, " +
                           std::to_string(duty) + "% duty)... Use 'reset " + 
-@@ -582,6 +589,7 @@ void DioController::handleTogglePin(const TerminalCommand& cmd) {
+@@ -582,6 +591,7 @@ void DioController::handleTogglePin(const TerminalCommand& cmd) {
      
      uint8_t pin = argTransformer.toUint8(cmd.getSubcommand());
      if (!isPinAllowed(pin, "Toggle")) return;
@@ -369,7 +380,7 @@ index 4ffadcb2..26952514 100644
  
      uint32_t intervalMs = argTransformer.toUint32(args[0]);
      
-@@ -641,6 +649,7 @@ void DioController::handleResetPin(const TerminalCommand& cmd) {
+@@ -641,6 +651,7 @@ void DioController::handleResetPin(const TerminalCommand& cmd) {
  
      // Reset Pullup
      pinService.setInput(pin);
@@ -377,7 +388,7 @@ index 4ffadcb2..26952514 100644
  
      terminalView.println("DIO Reset: GPIO " + std::to_string(pin) + " to INPUT (no pull-up, no PWM).");
  }
-@@ -662,6 +671,7 @@ void DioController::handleServo(const TerminalCommand& cmd) {
+@@ -662,6 +673,7 @@ void DioController::handleServo(const TerminalCommand& cmd) {
  
      uint8_t angle = argTransformer.parseHexOrDec(cmd.getArgs());
      pinService.setServoAngle(pin, angle);
@@ -385,7 +396,7 @@ index 4ffadcb2..26952514 100644
      terminalView.println("DIO Servo: Set GPIO " + std::to_string(pin) + 
                           " to angle " + std::to_string(angle) + 
                           "... Use 'reset " + std::to_string(pin) + "' to stop.");
-@@ -684,6 +694,7 @@ void DioController::handlePulse(const TerminalCommand& cmd) {
+@@ -684,6 +696,7 @@ void DioController::handlePulse(const TerminalCommand& cmd) {
  
      uint8_t pin = argTransformer.parseHexOrDec(cmd.getSubcommand());
      if (!isPinAllowed(pin, "Pulse")) return;
@@ -393,7 +404,7 @@ index 4ffadcb2..26952514 100644
  
      uint32_t durationUs = argTransformer.toUint32(cmd.getArgs());
  
-@@ -726,6 +737,7 @@ void DioController::handleJamPin(const TerminalCommand& cmd) {
+@@ -726,6 +739,7 @@ void DioController::handleJamPin(const TerminalCommand& cmd) {
  
      uint8_t pin = argTransformer.toUint8(cmd.getSubcommand());
      if (!isPinAllowed(pin, "Jam")) return;
@@ -401,8 +412,23 @@ index 4ffadcb2..26952514 100644
  
  
      if (args.size() >= 1 && argTransformer.isValidNumber(args[0])) {
+@@ -799,6 +813,14 @@ bool DioController::isPinAllowed(uint8_t pin, const std::string& context) {
+     return true;
+ }
+ 
++void DioController::seedPullRoles() {
++    for (uint8_t pin : pinService.getConfiguredPullPins()) {
++        auto pull = pinService.getPullType(pin);
++        if (pull == IPinService::PULL_UP) roles.set(pin, "PULLUP");
++        else if (pull == IPinService::PULL_DOWN) roles.set(pin, "PULLDOWN");
++    }
++}
++
+ std::vector<std::string> DioController::buildPullConfigLines() {
+     std::vector<std::string> lines;
+ 
 diff --git a/src/Controllers/DioController.h b/src/Controllers/DioController.h
-index da22285b..10c3fa57 100644
+index da22285b..4c6b52a5 100644
 --- a/src/Controllers/DioController.h
 +++ b/src/Controllers/DioController.h
 @@ -13,6 +13,7 @@
@@ -413,17 +439,19 @@ index da22285b..10c3fa57 100644
  
  class DioController {
  public:
-@@ -24,6 +25,9 @@ public:
+@@ -24,6 +25,11 @@ public:
  
      // Build GPIO and pull configuration lines
      std::vector<std::string> buildPullConfigLines();
 +    // The pins DIO commands have touched, as "PWM GPIO 13" lines for the screens.
 +    std::vector<std::string> pinLines() const { return roles.lines(); }
 +    void clearPinRoles() { roles.clearAll(); }
++    // Entering DIO: pins left pulled up or down show as PULLUP / PULLDOWN.
++    void seedPullRoles();
  
  private:
      ITerminalView& terminalView;
-@@ -35,6 +39,7 @@ private:
+@@ -35,6 +41,7 @@ private:
      HelpShell& helpShell;
      UserInputManager& userInputManager;
      GlobalState& state = GlobalState::getInstance();
@@ -432,7 +460,7 @@ index da22285b..10c3fa57 100644
      // Read digital value from a pin
      void handleReadPin(const TerminalCommand& cmd);
 diff --git a/src/Dispatchers/ActionDispatcher.cpp b/src/Dispatchers/ActionDispatcher.cpp
-index 207a5bf3..b39058fc 100644
+index 207a5bf3..f84b523a 100644
 --- a/src/Dispatchers/ActionDispatcher.cpp
 +++ b/src/Dispatchers/ActionDispatcher.cpp
 @@ -1,4 +1,5 @@
@@ -465,34 +493,36 @@ index 207a5bf3..b39058fc 100644
          const auto mode =
              ModeEnumMapper::toString(state.getCurrentMode());
  
-@@ -134,6 +151,7 @@ void ActionDispatcher::dispatchCommand(const TerminalCommand& cmd) {
+@@ -134,6 +151,8 @@ void ActionDispatcher::dispatchCommand(const TerminalCommand& cmd) {
              break;
          case ModeEnum::DIO:
              provider.getDioController().handleCommand(cmd);
-+            showDioPins();
++            // scan shows its own "SCAN" view: always put the DIO pins back.
++            showDioPins(cmd.getRoot() == "scan");
              break;
          case ModeEnum::LED:
              provider.getLedController().handleCommand(cmd);
-@@ -380,7 +398,8 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
+@@ -380,7 +399,9 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
  
      // No pinout for these modes, show some other infos
      if (newMode == ModeEnum::DIO) {
 -        config.setMappings(provider.getDioController().buildPullConfigLines());
++        provider.getDioController().seedPullRoles();
 +        config.setMappings(provider.getDioController().pinLines());
 +        shownDioLines = config.getMappings();
      } else if (newMode == ModeEnum::WiFi) {
          config.setMappings(provider.getWifiController().buildWiFiLines());
      }
-@@ -389,6 +408,18 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
+@@ -389,6 +410,18 @@ void ActionDispatcher::setCurrentMode(ModeEnum newMode) {
      provider.getDeviceView().show(config);
  }
  
 +/*
 +DIO: show the pins its commands touched, when that changed
 +*/
-+void ActionDispatcher::showDioPins() {
++void ActionDispatcher::showDioPins(bool force) {
 +    auto lines = provider.getDioController().pinLines();
-+    if (lines == shownDioLines) return;
++    if (!force && lines == shownDioLines) return;
 +    shownDioLines = lines;
 +    PinoutConfig config = provider.getPinoutTransformer().build(ModeEnum::DIO);
 +    config.setMappings(lines);
@@ -502,7 +532,7 @@ index 207a5bf3..b39058fc 100644
  /*
  Release mode resources
  */
-@@ -410,6 +441,9 @@ void ActionDispatcher::releaseMode(ModeEnum currentMode, ModeEnum newMode) {
+@@ -410,6 +443,9 @@ void ActionDispatcher::releaseMode(ModeEnum currentMode, ModeEnum newMode) {
          case ModeEnum::TwoWire:
              provider.getTwoWireController().ensureReleased();
              break;
@@ -513,14 +543,14 @@ index 207a5bf3..b39058fc 100644
              provider.getLoRaController().ensureReleased();
              break;
 diff --git a/src/Dispatchers/ActionDispatcher.h b/src/Dispatchers/ActionDispatcher.h
-index 8926e0e0..29619211 100644
+index 8926e0e0..dc944516 100644
 --- a/src/Dispatchers/ActionDispatcher.h
 +++ b/src/Dispatchers/ActionDispatcher.h
 @@ -46,4 +46,6 @@ private:
  
      // Release mode resources if needed
      void releaseMode(ModeEnum currentMode, ModeEnum newMode);
-+    void showDioPins();
++    void showDioPins(bool force = false);
 +    std::vector<std::string> shownDioLines;
  };
 diff --git a/src/Managers/CommandLineManager.cpp b/src/Managers/CommandLineManager.cpp
