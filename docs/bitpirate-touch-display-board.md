@@ -47,19 +47,38 @@ USB-C at the bottom):
 
 The pins printed **TX** (GPIO 43) and **RX** (GPIO 44): UART0's usual pins,
 free because the console is on USB; the screen firmware drives them with
-`Serial1`. Three wires, never 3V3 or 5V between the
-boards:
+`Serial1`. Four wires, with the screen powered by the DevKit:
 
 | Screen (printed) | | Bit Pirate DevKit |
 |---|---|---|
+| left header, bottom pin (`5V`) | ← | 5V |
 | `G` | ↔ | GND |
 | `RX` | ← | GPIO 8 (TX) |
 | `TX` | → | GPIO 9 (RX) |
+
+The left header's bottom pin is the screen's USB-C 5V line (Waveshare
+schematic), so its regulator makes 3.3 V just as it does from USB. Never
+fit the 5V wire and a USB-C cable at the same time; leave `3V3` and `VBAT`
+(the battery line) free. The screen draws about 150 mA.
 
 ![Link wiring](bitpirate-touch-link-wiring.svg)
 
 The ESP32 ROM prints its boot log on TX at reset; the Bit Pirate ignores
 anything that is not a `BP1|` line.
+
+## Size and mounting (Waveshare drawing, mm)
+
+| | |
+|---|---|
+| Lens (glass) | 37.10 x 58.80, R2.60 corners, 1.10 thick |
+| Visible area | 30.99 x 41.20; 3.06 from the left edge, 7.51 from the top, 10.29 from the USB end |
+| PCB | 35.0 x 48.2 |
+| Mounting | 4 x M2 threaded standoffs, 2.5 high, at 29.00 x 42.20 centres, 3.00 in from the edges |
+| Depth | 7.20 lens to PCB back; 9.70 with the header pins |
+| Headers | 2 x 14 at 2.54, rows 30.48 apart |
+
+Waveshare's 3D model (STEP) and drawings: wiki, Resources > Project
+Documents (`ESP32-S3-Touch-LCD-2_-20241108.rar`).
 
 ## What it means for the Bit Pirate screen
 
