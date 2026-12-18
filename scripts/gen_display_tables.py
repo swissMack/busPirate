@@ -17,52 +17,15 @@ from buspirate.boards.bitpirate_loom_guides import GUIDES as LOOM_GUIDES
 from buspirate.boards.bitpirate_modes import DOCK_GPIOS, LED, LOOM_LABELS, ONEWIRE
 from buspirate.boards.bp6 import BP6_CABLE
 from buspirate.web.panels.cli_modes import _wiring
+from buspirate.web.wire_bands import (  # noqa: F401  (tests read them here)
+    BACKGROUND,
+    OUTLINE_GREY,
+    SHADES,
+    outline_colour,
+    text_colour,
+)
 
 HEADER = Path(__file__).resolve().parent.parent / "display" / "src" / "generated" / "WiringTables.h"
-
-#: Screen shade (0xRRGGBB) for each loom colour name. Tuned on the real
-#: screen against the Bus Pirate 6 loom.
-SHADES = {
-    "red": 0xE53935,
-    "orange": 0xFB8C00,
-    "yellow": 0xFDD835,
-    "green": 0x43A047,
-    "blue": 0x1E88E5,
-    "purple": 0x8E24AA,
-    "brown": 0xA0522D,  # 0x795548 looked black on the screen (owner, 2026-12-17)
-    "grey": 0x9E9E9E,
-    "white": 0xFAFAFA,
-    "black": 0x000000,
-}
-
-#: The screen's background; dark bands get an outline so they stay visible on it.
-BACKGROUND = 0x101418
-OUTLINE_GREY = 0x9E9E9E
-
-
-def _luminance(rgb: int) -> float:
-    """Relative luminance (WCAG) of a 0xRRGGBB colour, 0..1."""
-
-    def channel(c: int) -> float:
-        c = c / 255
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-
-
-def text_colour(rgb: int) -> int:
-    """Black or white text, whichever contrasts more with the band (WCAG)."""
-    lum = _luminance(rgb)
-    on_black = (lum + 0.05) / 0.05
-    on_white = 1.05 / (lum + 0.05)
-    return 0x000000 if on_black >= on_white else 0xFFFFFF
-
-
-def outline_colour(rgb: int) -> int:
-    """A grey outline for bands too dark to see on the background, else none (black)."""
-    return OUTLINE_GREY if _luminance(rgb) < 0.12 else 0x000000
-
 
 def _loom_rows():
     """(label, gpio, colour name): IO0..IO7, then GND (-1) and VOUT (-2)."""
