@@ -57,14 +57,140 @@ inline constexpr Step STEPS_LED[] = {
     {"IO7", "DATA / DIN", "the strip's data input"},
     {"5V", "5V", "from the DevKit or dock 5V pin, never VIO"},
 };
+inline constexpr Step STEPS_HDUART[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO4", "RX/TX", "one wire, both directions; type 18 when asked"},
+};
+inline constexpr Step STEPS_2WIRE[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "DATA", "data, both directions; type 13 when asked"},
+    {"IO1", "CLK", "clock; type 12 when asked"},
+    {"IO2", "RST", "reset; type 11 when asked"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+};
+inline constexpr Step STEPS_3WIRE[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO5", "CS", "chip select; type 17 when asked"},
+    {"IO6", "SK", "clock; type 16 when asked"},
+    {"IO7", "DI", "Bit Pirate out, chip in; type 15 when asked"},
+    {"IO4", "DO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+};
+inline constexpr Step STEPS_INFRARED[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "IR LED", "transmit, through the LED's resistor or driver; type 13 when asked"},
+    {"IO1", "RX OUT", "the receiver module's output; type 12 when asked"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+};
+inline constexpr Step STEPS_JTAG[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "SCAN", "any target pin to test; type 13 when asked"},
+    {"IO1", "SCAN", "any target pin to test; type 12 when asked"},
+    {"IO2", "SCAN", "any target pin to test; type 11 when asked"},
+    {"IO3", "SCAN", "any target pin to test; type 10 when asked"},
+    {"IO4", "SCAN", "any target pin to test; type 18 when asked"},
+    {"IO5", "SCAN", "any target pin to test; type 17 when asked"},
+    {"IO6", "SCAN", "any target pin to test; type 16 when asked"},
+    {"IO7", "SCAN", "any target pin to test; type 15 when asked"},
+};
+inline constexpr Step STEPS_I2S[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "BCLK", "bit clock; type 13 when asked"},
+    {"IO1", "LRCLK", "word select; type 12 when asked"},
+    {"IO2", "DATA", "audio data; type 11 when asked"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+};
+inline constexpr Step STEPS_CAN[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO5", "CS", "chip select; type 17 when asked"},
+    {"IO6", "SCK", "clock; type 16 when asked"},
+    {"IO7", "SI", "Bit Pirate out, chip in; type 15 when asked"},
+    {"IO4", "SO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"VOUT", "VCC", "a 5 V MCP2515 board drives SO at 5 V: use a 3V3 board or a level shifter"},
+};
+inline constexpr Step STEPS_ETHERNET[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO5", "CS", "chip select; type 17 when asked"},
+    {"IO6", "SCK", "clock; type 16 when asked"},
+    {"IO7", "SI", "Bit Pirate out, chip in; type 15 when asked"},
+    {"IO4", "SO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3: this part is 3.3 V only"},
+};
+inline constexpr Step STEPS_SUBGHZ[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO6", "SCK", "clock; type 16 when asked"},
+    {"IO4", "MISO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"IO7", "MOSI", "Bit Pirate out, chip in; type 15 when asked"},
+    {"IO5", "CS", "chip select; type 17 when asked"},
+    {"IO0", "GDO0", "the radio's data pin; type 13 when asked"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3: this part is 3.3 V only"},
+};
+inline constexpr Step STEPS_RFID[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "SDA", "set the PN532's switches to I2C; type 13 when asked"},
+    {"IO1", "SCL", "clock; type 12 when asked"},
+    {"VOUT", "VCC", "the voltage set on the dock's slide switch"},
+};
+inline constexpr Step STEPS_RF24[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "CE", "chip enable; type 13 when asked"},
+    {"IO5", "CSN", "chip select; type 17 when asked"},
+    {"IO6", "SCK", "clock; type 16 when asked"},
+    {"IO7", "MOSI", "Bit Pirate out, chip in; type 15 when asked"},
+    {"IO4", "MISO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3: this part is 3.3 V only"},
+};
+inline constexpr Step STEPS_FM[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO0", "SDA", "data; type 13 when asked"},
+    {"IO1", "SCL", "clock; type 12 when asked"},
+    {"IO2", "RST", "reset; type 11 when asked"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3: this part is 3.3 V only"},
+};
+inline constexpr Step STEPS_CELL[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO4", "RX", "the Bit Pirate's TX drives the modem's receive pin; type 18 when asked"},
+    {"IO5", "TX", "the Bit Pirate's RX listens to the modem's transmit pin; type 17 when asked"},
+};
+inline constexpr Step STEPS_LORA[] = {
+    {"GND", "GND", "always connect this first"},
+    {"IO6", "SCK", "clock; type 16 when asked"},
+    {"IO4", "MISO", "chip out, Bit Pirate in; type 18 when asked"},
+    {"IO7", "MOSI", "Bit Pirate out, chip in; type 15 when asked"},
+    {"IO5", "CS", "chip select; type 17 when asked"},
+    {"IO2", "RST", "reset; type 11 when asked"},
+    {"IO1", "BUSY", "busy; type 12 when asked"},
+    {"IO0", "DIO1", "interrupt; type 13 when asked"},
+    {"VOUT", "VCC", "set the dock's slide switch to 3V3: this part is 3.3 V only"},
+};
+inline constexpr Step STEPS_DIO[] = {
+    {"GND", "GND", "always connect this first"},
+    {"ANY", "any pin", "use any IO wire; type its GPIO in each command"},
+    {"VOUT", "VCC", "only if the target takes its supply from the dock"},
+};
 
 // Firmware mode name (ModeEnumMapper) -> its step-by-step guide, GND first.
-inline constexpr Guide GUIDES[5] = {
+inline constexpr Guide GUIDES[20] = {
     {"I2C", "I2C", STEPS_I2C, 4},
     {"SPI", "SPI", STEPS_SPI, 6},
     {"UART", "UART", STEPS_UART, 3},
     {"1WIRE", "1-Wire", STEPS_ONEWIRE, 3},
     {"LED", "LED strip", STEPS_LED, 3},
+    {"HDUART", "Half-duplex UART", STEPS_HDUART, 2},
+    {"2WIRE", "2-wire", STEPS_2WIRE, 5},
+    {"3WIRE", "3-wire", STEPS_3WIRE, 6},
+    {"INFRARED", "Infrared", STEPS_INFRARED, 4},
+    {"JTAG", "JTAG scan", STEPS_JTAG, 9},
+    {"I2S", "I2S", STEPS_I2S, 5},
+    {"CAN", "CAN (MCP2515)", STEPS_CAN, 6},
+    {"ETHERNET", "Ethernet (W5500)", STEPS_ETHERNET, 6},
+    {"SUBGHZ", "Sub-GHz (CC1101)", STEPS_SUBGHZ, 7},
+    {"RFID", "RFID (PN532)", STEPS_RFID, 4},
+    {"RF24", "nRF24", STEPS_RF24, 7},
+    {"FM", "FM (Si4713)", STEPS_FM, 5},
+    {"CELL", "Cellular modem", STEPS_CELL, 3},
+    {"LORA", "LoRa (SX1262)", STEPS_LORA, 9},
+    {"DIO", "DIO", STEPS_DIO, 3},
 };
 
 // Mapping signals hidden per mode (signals the mode does not use on this build).

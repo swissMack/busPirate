@@ -292,6 +292,8 @@ void test_board_page_vout_follows_the_guide() {
     s.onMsg(msg("BP1|MODE|UART|TX GPIO 18|RX GPIO 17"), 0);
     TEST_ASSERT_FALSE(s.voutUsed());  // the app's UART wiring has no supply wire
     s.onMsg(msg("BP1|MODE|JTAG|SCAN GPIO 4|SCAN GPIO 5"), 0);
+    TEST_ASSERT_FALSE(s.voutUsed());  // JTAG: the target powers itself
+    s.onMsg(msg("BP1|MODE|WIFI|SSID home"), 0);
     TEST_ASSERT_TRUE(s.voutUsed());   // no guide: keep it lit
 }
 
@@ -301,6 +303,36 @@ void test_board_page_notes_pins_off_the_loom() {
     TEST_ASSERT_EQUAL_STRING("", s.overviewNote().c_str());
     s.onMsg(msg("BP1|MODE|JTAG|SCAN GPIO 4|SCAN GPIO 5"), 0);
     TEST_ASSERT_EQUAL_STRING("Grey GPIO: not on the loom - use the DevKit pin", s.overviewNote().c_str());
+}
+
+void test_every_bit_pirate_mode_with_wires_has_a_guide() {
+    const char* modes[] = {"HDUART", "2WIRE", "3WIRE", "INFRARED", "JTAG", "I2S", "CAN", "ETHERNET",
+                           "SUBGHZ", "RFID", "RF24", "FM", "CELL", "LORA", "DIO"};
+    for (const char* m : modes) {
+        ScreenState s;
+        s.pickMode(m);
+        TEST_ASSERT_TRUE_MESSAGE(s.screen() == core::Screen::Guide, m);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("GND", s.step().io, m);
+    }
+}
+
+void test_jtag_wiring_page_lights_all_eight_wires() {
+    ScreenState s;
+    s.pickMode("JTAG");
+    for (int i = 0; i < 9; ++i) s.next();  // GND + 8 SCAN steps
+    TEST_ASSERT_TRUE(s.screen() == core::Screen::Wired);
+    int lit = 0;
+    for (const auto& r : s.wiredRows()) if (r.signal == "SCAN") ++lit;
+    TEST_ASSERT_EQUAL(8, lit);
+}
+
+void test_can_wiring_page_and_board_status() {
+    ScreenState s;
+    s.onMsg(msg("BP1|MODE|CAN|CS GPIO 17|SCK GPIO 16|SI GPIO 15|SO GPIO 18"), 0);
+    s.pickMode("CAN");
+    for (int i = 0; i < 6; ++i) s.next();
+    TEST_ASSERT_TRUE(s.screen() == core::Screen::Wired);
+    TEST_ASSERT_EQUAL_STRING("Board: CAN - matches", s.boardStatus().c_str());
 }
 
 void test_adapter_screen_then_mode_change_goes_to_overview() {
@@ -389,6 +421,9 @@ int main(int, char**) {
     RUN_TEST(test_board_label_says_last_seen_when_unlinked);
     RUN_TEST(test_board_page_vout_follows_the_guide);
     RUN_TEST(test_board_page_notes_pins_off_the_loom);
+    RUN_TEST(test_every_bit_pirate_mode_with_wires_has_a_guide);
+    RUN_TEST(test_jtag_wiring_page_lights_all_eight_wires);
+    RUN_TEST(test_can_wiring_page_and_board_status);
     RUN_TEST(test_hiz_pending_can_be_left);
     RUN_TEST(test_wired_rows_light_the_guide_pins);
     RUN_TEST(test_wired_board_status);

@@ -44,9 +44,10 @@ def test_dark_bands_get_an_outline():
 # -- guides and hidden pins (plan Task 2) --------------------------------------
 
 
-def test_guides_cover_five_modes_and_no_led_clock():
+def test_guides_cover_every_wired_mode_and_no_led_clock():
+    from buspirate.boards.bitpirate_loom_guides import GUIDES
     text = gen.render()
-    for mode in ("I2C", "SPI", "UART", "1WIRE", "LED"):
+    for mode in ("I2C", "SPI", "UART", "1WIRE", "LED", *(g.mode for g in GUIDES)):
         assert f'{{"{mode}", ' in text, mode
     assert '{"LED", "CLOCK"}' in text
 

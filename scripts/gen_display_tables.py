@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from buspirate.boards.bitpirate import BOARD
+from buspirate.boards.bitpirate_loom_guides import GUIDES as LOOM_GUIDES
 from buspirate.boards.bitpirate_modes import DOCK_GPIOS, LED, LOOM_LABELS, ONEWIRE
 from buspirate.boards.bp6 import BP6_CABLE
 from buspirate.web.panels.cli_modes import _wiring
@@ -85,7 +86,8 @@ def guides():
     """(firmware mode, title, [(io, target, note)]) for every mode with a guide.
 
     Rows come from the app's own tables: the board's I2C, SPI and UART
-    panels, and the 1-Wire and LED modes' panels. GND comes first, the rest
+    panels, the 1-Wire and LED modes' panels, then the loom guides for every
+    other mode (boards/bitpirate_loom_guides). GND comes first, the rest
     keep the app's order. A row's io is its loom label (IO0..IO7, GND, VOUT)
     or, off the loom, the app's own name (5V).
     """
@@ -107,7 +109,7 @@ def guides():
         ("UART", "UART", panel("uart")),
         ("1WIRE", "1-Wire", cli(ONEWIRE)),
         ("LED", LED.title, cli(LED)),
-    ]
+    ] + [(g.mode, g.title, list(g.rows)) for g in LOOM_GUIDES]
 
 
 def render() -> str:

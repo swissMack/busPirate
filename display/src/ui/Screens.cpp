@@ -36,8 +36,10 @@ void onNext(lv_event_t*) { st->next(); dirty = true; }
 void onBack(lv_event_t*) { st->back(); dirty = true; }
 void onGesture(lv_event_t*) {
     lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
+    // Only sideways swipes page; up/down belongs to the mode list's scroll.
     if (dir == LV_DIR_LEFT) st->next();
     else if (dir == LV_DIR_RIGHT) st->back();
+    else return;
     dirty = true;
 }
 
@@ -105,16 +107,22 @@ void bandGrid(lv_obj_t* scr, const std::vector<core::PinRow>& rows, size_t first
 
 void drawPick(lv_obj_t* scr) {
     topBar(scr, "Pick a mode", false);
-    const lv_coord_t bw = (W - 2 * MARGIN - 8) / 2, bh = portrait() ? 60 : 54;
-    int i = 0;
-    for (const auto& g : wiring::GUIDES) {
-        lv_obj_t* b = button(scr, g.title, bw, bh, BUTTON, onPick, const_cast<char*>(g.mode));
-        lv_obj_set_pos(b, MARGIN + (i % 2) * (bw + 8), BAR + 6 + (i / 2) * (bh + 7));
-        ++i;
-    }
+    // Board first, then every guide; the list scrolls up and down.
+    lv_obj_t* list = lv_obj_create(scr);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_size(list, W - 2 * MARGIN, H - BAR - 6);
+    lv_obj_set_pos(list, MARGIN, BAR + 4);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_row(list, 6, 0);
+    lv_obj_set_style_pad_column(list, 6, 0);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_ACTIVE);
+    const int cols = portrait() ? 2 : 3;
+    const lv_coord_t bw = (W - 2 * MARGIN - (cols - 1) * 6) / cols, bh = 50;
     const bool stale = !st->boardMode().empty() && !st->linked();
-    lv_obj_t* b = button(scr, st->boardLabel().c_str(), bw, bh, stale ? BUTTON : 0x1B5E20, onBoard, nullptr);
-    lv_obj_set_pos(b, MARGIN + (i % 2) * (bw + 8), BAR + 6 + (i / 2) * (bh + 7));
+    button(list, st->boardLabel().c_str(), bw, bh, stale ? BUTTON : 0x1B5E20, onBoard, nullptr);
+    for (const auto& g : wiring::GUIDES)
+        button(list, g.title, bw, bh, BUTTON, onPick, const_cast<char*>(g.mode));
 }
 
 void drawGuide(lv_obj_t* scr) {
