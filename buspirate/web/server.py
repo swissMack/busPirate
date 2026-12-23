@@ -25,6 +25,7 @@ from . import docs as docs_module
 from .about import about
 from .params import ParamError, coerce_all
 from .session import DeviceSession
+from .wire_bands import wire_bands
 from .wiring import (
     BOARDS,
     CABLE_CARD,
@@ -149,6 +150,7 @@ def create_app(
                 for index, (signal, hexcode, name) in enumerate(SEEED_CABLE, start=1)
             ],
             "cable_caveat": CABLE_CAVEAT,
+            "wire_bands": wire_bands(),
             "refcard": REFCARD,
             "cable_card": CABLE_CARD,
             "board": board,

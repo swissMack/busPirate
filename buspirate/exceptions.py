@@ -17,6 +17,13 @@ class ModeError(BusPirateError):
     """The Bus Pirate would not enter or leave a mode."""
 
 
+class HizFromScreenError(ModeError):
+    """Someone tapped HiZ on the Bit Pirate's touch screen: its mode is gone."""
+
+    def __init__(self, message: str = "Bit Pirate set to HiZ from its screen. Run the action again.") -> None:
+        super().__init__(message)
+
+
 class ProtocolError(BusPirateError):
     """The Bus Pirate returned an unexpected or truncated response."""
 

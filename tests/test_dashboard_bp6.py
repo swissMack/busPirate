@@ -219,3 +219,20 @@ def test_the_power_box_says_what_it_does_on_a_bp6(client):
     labels = {p["name"]: p["label"] for p in scan["params"]}
     assert labels["power"] == "Switch on the supply (as set on Power & pull-ups)"
     assert labels["pullups"] == "Switch on the pull-ups"
+
+
+def test_bp6_panels_show_the_loom_colours(client):
+    # The owner's labelled BP6 cable matches BP6_CABLE (2026-11-27), and the
+    # app draws each wire as a band in its colour (owner, 2026-12-18).
+    from buspirate.boards.bp6 import BP6_CABLE
+
+    connect(client)
+    shown = panels(client)
+    rows = [r for p in shown.values() for r in p.get("wiring", [])]
+    loom_rows = [r for r in rows if r["signal"] in BP6_CABLE]
+    assert loom_rows
+    for row in loom_rows:
+        assert row["colour"] == BP6_CABLE[row["signal"]], row
+    spi = {r["signal"]: r["colour"] for r in shown["spi"]["wiring"]}
+    assert spi["IO6"] == "grey"
+    assert state(client)["board_caveat"].startswith("Colours are the Bus Pirate 6 loom's")

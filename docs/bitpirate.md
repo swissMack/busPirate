@@ -329,6 +329,90 @@ view, text the right way up, mode changes stay quick with the OLED
 unplugged, and the display recovers after a replug and after being plugged
 in late. 1-Wire and LED screens are covered by the native tests only.
 
+### Touch screen (second version, local patch)
+
+The second Bit Pirate version uses a **Waveshare ESP32-S3-Touch-LCD-2**
+(2" 240x320 touch screen with its own ESP32-S3) instead of the OLED. It
+shows the wiring in the Bus Pirate 6 loom colours, walks you through each
+guide wire by wire (I2C, SPI, UART, 1-Wire, LED strip), shows the board's
+live pins, and has a red **HiZ** button that releases every pin. It turns
+with the board (all four ways). The screen runs its own firmware from this
+repo's `display/`; the Bit Pirate only sends it short text lines.
+
+Both versions run on the same DevKit and Dock: flash one firmware or the
+other. The touch build uses the OLED's GPIO 8/9, so fit one screen only.
+
+**What the screen does not do.** It never changes the Bit Pirate's mode:
+pick the mode in the app or the terminal as before, and the screen follows.
+A mode without a wiring guide (JTAG, CAN…) shows on the green **Board**
+button only. While the link is down the button reads "(last seen)".
+
+**HiZ from the screen.** Tapping HiZ releases the pins at once when the
+board is idle, or as soon as the running command ends. The app notices on
+its next action, which stops with "Bit Pirate set to HiZ from its screen.
+Run the action again."; the action after that works as usual.
+
+**Wiring.** One USB cable, into the DevKit's port printed **USB**, powers
+both boards; four wires join them. The screen pins are named by their
+**printed label**:
+
+| Screen (printed) | | DevKit pin |
+|---|---|---|
+| left header, bottom pin (`5V`) | ← | 5V |
+| `G` (right header) | ↔ | GND (G) |
+| `RX` | ← | GPIO 8 |
+| `TX` | → | GPIO 9 |
+
+**The screen's USB-C stays empty while the 5V wire is fitted:** that pin is
+the screen's USB 5V line, so a cable there would tie two supplies together.
+To reflash the screen, take the 5V wire off first. Leave the screen's `3V3`
+and `VBAT` pins free. Picture:
+[bitpirate-touch-link-wiring.svg](bitpirate-touch-link-wiring.svg); the
+screen's pins and checklist: [bitpirate-touch-display-board.md](bitpirate-touch-display-board.md).
+
+**Installing the Bit Pirate side.** Apply it after the OLED patch, and
+build the touch env:
+
+```sh
+git apply /path/to/busPirate/firmware/bitpirate-1.8-mode-led.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-dock-pins.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-webui-start.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-lcd.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-bridge-raw.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-oled.patch
+git apply /path/to/busPirate/firmware/bitpirate-1.8-touch.patch
+pio run -e s3-devkit-touch
+```
+
+Flash the app only, as for the LCD. `pio run -e s3-devkit-n16-r8` still
+builds the OLED version from the same tree.
+
+**Installing the screen side.** From this repo, with the screen on USB-C:
+
+```sh
+cd display && pio run -e waveshare-lcd2 -t upload
+```
+
+Back up the factory firmware first if you want it back (16 MB read with
+`esptool read_flash`). Without a Bit Pirate, `scripts/display_sim.py` plays
+one from the Mac over the screen's USB port.
+
+**Guides for every mode.** The start page scrolls through a wiring guide
+for each mode that uses pins: the app's own I2C, SPI, UART, 1-Wire and LED
+wiring, and loom wiring for the rest (half-duplex UART, 2-wire, 3-wire,
+infrared, JTAG, I2S, CAN, Ethernet, Sub-GHz, RFID, nRF24, FM, cellular,
+LoRa, DIO) from `buspirate/boards/bitpirate_loom_guides.py`. The firmware
+asks for those pins when the mode starts, so each step names the GPIO to
+type. In DIO the board page lights each pin a command touched ("PWM",
+"OUT", "PULLUP"...).
+
+**Verified so far.** The screen alone with the Mac simulator, 2026-12-17:
+every guide, the board page for each mode, HiZ, link loss and garbage on
+the line, rotation. With the DevKit, one cable, 2026-12-18: the screen
+follows the board's mode; HiZ from the screen while idle, during a run of
+I2C scans, and in DIO (a PWM on GPIO 13 stopped and the pin released) each
+stopped the app's next action once; no boot noise on the link.
+
 ## How it differs from a Bus Pirate
 
 | | Bus Pirate v3 / v4 | ESP32 Bit Pirate |

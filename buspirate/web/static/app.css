@@ -121,10 +121,15 @@ body {
 .wiring .sig { font-family: var(--mono); white-space: nowrap; }
 .wiring .arrow { color: var(--muted); }
 .wiring .note { color: var(--muted); font-size: 13px; }
-.swatch {
-  display: inline-block; width: 11px; height: 11px; border-radius: 3px;
-  border: 1px solid var(--line); margin-right: 7px; vertical-align: -1px;
+/* Wire bands: the signal cell filled with the wire's colour, as on the touch
+   screen. The colours come inline from the server; these are the shapes. */
+.wiring:has(td.band) { border-collapse: separate; border-spacing: 0 4px; }
+.wiring td.band {
+  border-radius: 4px; padding: 3px 10px; font-weight: 600;
+  border: 2px solid var(--line);  /* a white wire stays visible on the light theme */
 }
+.wiring td.band--off { border: 2px dashed var(--muted); }
+.wiring td.band + .arrow { padding-left: 8px; }
 .notes { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .notes li { margin-bottom: 4px; }
 

@@ -13,6 +13,7 @@ const state = {
   cableCard: null,
   board: null,
   boardCaveat: "",
+  wireBands: {},
   boardPinNotes: {},
   ledNote: "",
   /** What the last HiZ click said, shown under the button until you move on. */
@@ -114,6 +115,7 @@ function applyState(data) {
   state.cableCard = data.cable_card || null;
   state.board = data.board || null;
   state.boardCaveat = data.board_caveat || "";
+  state.wireBands = data.wire_bands || {};
   state.boardPinNotes = data.board_pin_notes || {};
   state.ledNote = data.led_note || "";
   // The guide lists the manuals for the board in use: re-read it on a change.
@@ -608,15 +610,15 @@ function renderPanel() {
 }
 
 function wiringCard(panel) {
+  // A panel whose wires have colours draws each one as a band in its colour,
+  // as on the touch screen; a wire with none there (the LED strip's DevKit
+  // 5V) is a dashed slate band. A panel with no colours at all stays plain.
+  const banded = panel.wiring.some((wire) => wire.colour);
   const rows = panel.wiring.map((wire) =>
     el(
       "tr",
       {},
-      // A board without a probe cable (the ESP32 Bit Pirate) has no colours
-      // to show, so no swatch rather than an empty one.
-      el("td", { class: "sig" },
-        wire.colour ? el("span", { class: "swatch", style: `background:${cssColour(wire.colour)}` }) : null,
-        wire.signal),
+      banded ? bandCell(wire) : el("td", { class: "sig", text: wire.signal }),
       el("td", { class: "arrow", text: "→" }),
       el("td", { class: "sig", text: wire.target }),
       el("td", { class: "note", text: wire.note })
@@ -641,8 +643,18 @@ function wiringCard(panel) {
   );
 }
 
-function cssColour(value) {
-  return value || "transparent";
+/* One wiring row's signal as a band: the server's shade for its colour
+   (state.wireBands, shared with the touch screen), readable text on it, and
+   an outline for dark wires. "devkit" is a wire not on the loom: dashed
+   slate. A row with no colour ("IO0–IO7") or an unknown one stays plain. */
+function bandCell(wire) {
+  const band = state.wireBands[wire.colour || ""];
+  if (!band) return el("td", { class: "sig", text: wire.signal });
+  const off = band.outline === "dashed";
+  let style = `background:${band.fill};`;
+  if (band.text) style += `color:${band.text};`;
+  if (band.outline && !off) style += `border-color:${band.outline};`;
+  return el("td", { class: off ? "sig band band--off" : "sig band", style, text: wire.signal });
 }
 
 /* Inputs that only matter for one choice (Wi-Fi's name and password, for "A

@@ -93,6 +93,9 @@ class CliMode:
     #: on HiZ and on disconnect when it was used: the firmware's own
     #: ``m hiz`` leaves some modes' outputs (DIO's levels, PWM) running.
     release: Tuple[str, ...] = ()
+    #: False when the target is not powered from VIO (an LED strip takes 5V):
+    #: the panel then adds no VIO row, and the wires name the supply.
+    vio_supply: bool = True
 
 
 def cli_mode_capability(mode_id: str) -> str:

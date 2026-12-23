@@ -117,6 +117,19 @@ def test_scan_finds_the_simulated_devices(client):
     assert [item["label"] for item in body["result"]["items"]] == ["0x50", "0x68"]
 
 
+def test_a_screen_hiz_fails_the_next_action_once(client):
+    connect(client)
+    status, body = run(client, "i2c", "scan", pullups=True, speed=2)
+    assert status == 200, body
+    client.app.state.session.bp.serial.screen_hiz()  # HiZ tapped on the touch screen
+    status, body = run(client, "i2c", "scan", pullups=True, speed=2)
+    assert status != 200
+    assert "set to HiZ from its screen" in str(body)
+    status, body = run(client, "i2c", "scan", pullups=True, speed=2)
+    assert status == 200, body
+    assert [item["label"] for item in body["result"]["items"]] == ["0x50", "0x68"]
+
+
 def test_a_register_read(client):
     connect(client)
     status, body = run(client, "i2c", "read_register", address="68", register="10", count=4)
@@ -224,3 +237,20 @@ def test_disconnect_leaves_it_in_hiz(client):
     status, _ = run(client, "connection", "disconnect")
     assert status == 200
     assert fake.mode == "HIZ"
+
+
+def test_the_led_strip_panel_shows_its_three_wires(client):
+    connect(client)
+    led = panels(client)["led_cli"]
+    rows = [(w["signal"], w["colour"]) for w in led["wiring"]]
+    assert len(rows) == 3
+    assert ("IO7 (GPIO15)", "white") in rows
+
+
+def test_the_led_strips_devkit_5v_row_is_marked_off_the_loom(client):
+    connect(client)
+    led = panels(client)["led_cli"]
+    rows = {w["signal"]: w["colour"] for w in led["wiring"]}
+    assert rows["DevKit 5V"] == "devkit"
+    dio = panels(client)["dio"]
+    assert all(w["colour"] != "devkit" for w in dio["wiring"])

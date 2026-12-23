@@ -31,8 +31,17 @@ def _bp6_pins():
 
 
 _BP6_PINS, _BP6_SIDE = _bp6_pins()
-_BP6_GND = wire("GND", "GND", "always connect this first")
-_BP6_VOUT = wire("VOUT", "VCC", "the adjustable supply — set it on Power & pull-ups")
+
+
+def _bp6_wire(pin: str, target: str, note: str = "") -> Dict[str, str]:
+    """A wiring row for a BP6 header pin, with its loom colour."""
+    row = wire(pin, target, note)
+    row["colour"] = BP6_CABLE.get(pin, "")
+    return row
+
+
+_BP6_GND = _bp6_wire("GND", "GND", "always connect this first")
+_BP6_VOUT = _bp6_wire("VOUT", "VCC", "the adjustable supply — set it on Power & pull-ups")
 _BP6_NOTE = ("Every IO pin is buffered and works from 1.2 to 5 V, following VOUT. "
              "Switch the supply on, or feed the target's own voltage into VOUT.")
 
@@ -53,10 +62,10 @@ _BOARD_BP6 = {
     "pins": _BP6_PINS,
     "side": _BP6_SIDE,
     "leds": {},
-    #: Its own probe cable, not the Seeed one: no cable colours.
+    #: Its own loom, not the Seeed cable: no Seeed cable card.
     "cable": False,
-    "caveat": ("Drawn from the firmware's pin map. Your probe cable's colours may "
-               "differ — follow the labels printed on the Bus Pirate 6's case."),
+    "caveat": ("Colours are the Bus Pirate 6 loom's. If your cable's differ, "
+               "follow the labels printed on the Bus Pirate 6's case."),
     "panels": {
         "terminal": {
             "blurb": "The Bus Pirate 6's own terminal — the `HiZ>` prompt, on its first USB port.",
@@ -71,18 +80,18 @@ _BOARD_BP6 = {
         },
         "i2c": {
             "param_labels": _BP6_PARAM_LABELS,
-            "wiring": [wire("IO0", "SDA", "data, both directions"),
-                       wire("IO1", "SCL", "clock"), _BP6_GND, _BP6_VOUT],
+            "wiring": [_bp6_wire("IO0", "SDA", "data, both directions"),
+                       _bp6_wire("IO1", "SCL", "clock"), _BP6_GND, _BP6_VOUT],
             "notes": ["I2C needs pull-ups: switch them on (10 kΩ) on Power & pull-ups.",
                       "The Bus Pirate 6 reports one ACK or NACK per transaction, not per byte.",
                       _BP6_NOTE],
         },
         "spi": {
             "param_labels": _BP6_PARAM_LABELS,
-            "wiring": [wire("IO6", "SCK / CLK", "clock"),
-                       wire("IO7", "DI / MOSI", "Bus Pirate out, chip in"),
-                       wire("IO4", "DO / MISO", "chip out, Bus Pirate in"),
-                       wire("IO5", "CS / SS", "active low"), _BP6_GND, _BP6_VOUT],
+            "wiring": [_bp6_wire("IO6", "SCK / CLK", "clock"),
+                       _bp6_wire("IO7", "DI / MOSI", "Bus Pirate out, chip in"),
+                       _bp6_wire("IO4", "DO / MISO", "chip out, Bus Pirate in"),
+                       _bp6_wire("IO5", "CS / SS", "active low"), _BP6_GND, _BP6_VOUT],
             "notes": ["Serial flash chips also have WP and HOLD pins. Tie both high.",
                       "A reply of all 0x00 or all 0xFF almost always means MISO is not "
                       "connected, not that the chip is blank.",
@@ -90,8 +99,8 @@ _BOARD_BP6 = {
         },
         "uart": {
             "param_labels": _BP6_PARAM_LABELS,
-            "wiring": [wire("IO4", "RX", "the Bus Pirate's TX drives the target's receive pin"),
-                       wire("IO5", "TX", "the Bus Pirate's RX listens to the target's transmit pin"),
+            "wiring": [_bp6_wire("IO4", "RX", "the Bus Pirate's TX drives the target's receive pin"),
+                       _bp6_wire("IO5", "TX", "the Bus Pirate's RX listens to the target's transmit pin"),
                        _BP6_GND],
             "notes": ["TX and RX cross over. If you see nothing, swapping IO4 and IO5 is "
                       "the first thing to try.",
@@ -101,7 +110,7 @@ _BOARD_BP6 = {
         },
         "onewire": {
             "param_labels": _BP6_PARAM_LABELS,
-            "wiring": [wire("IO0", "DQ", "data"), _BP6_GND, _BP6_VOUT],
+            "wiring": [_bp6_wire("IO0", "DQ", "data"), _BP6_GND, _BP6_VOUT],
             "notes": ["Switch the pull-ups on: 1-Wire needs one on the data line.",
                       "The dashboard finds one device. With several on the bus, type "
                       "'m 1wire' and then 'scan' in the Terminal panel.",
