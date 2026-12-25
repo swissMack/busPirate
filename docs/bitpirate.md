@@ -406,6 +406,10 @@ asks for those pins when the mode starts, so each step names the GPIO to
 type. In DIO the board page lights each pin a command touched ("PWM",
 "OUT", "PULLUP"...).
 
+**Which way up.** The screen starts in portrait. Its motion sensor turns
+it, all four ways, only when it is held clearly tilted for a second; flat
+on the bench or leaning back at an angle, it stays as it is.
+
 **Verified so far.** The screen alone with the Mac simulator, 2026-12-17:
 every guide, the board page for each mode, HiZ, link loss and garbage on
 the line, rotation. With the DevKit, one cable, 2026-12-18: the screen

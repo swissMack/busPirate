@@ -41,6 +41,17 @@ void readTouch(lv_indev_drv_t*, lv_indev_data_t* data) {
 
 void send(const char* line) { bplink::send(line); }
 
+core::Orientation orientation;  // starts in portrait
+
+// Turn the picture, the touch map and LVGL's size to a rotation.
+void applyRotation(int rotation) {
+    board::gfx().setRotation(rotation);
+    touch::setRotation(rotation);
+    const bool portrait = rotation % 2 == 0;
+    dispDrv.hor_res = portrait ? board::HEIGHT : board::WIDTH;
+    dispDrv.ver_res = portrait ? board::WIDTH : board::HEIGHT;
+}
+
 }  // namespace
 
 void setup() {
@@ -50,8 +61,7 @@ void setup() {
     lv_init();
     lv_disp_draw_buf_init(&drawBuf, buf1, nullptr, board::WIDTH * 40);
     lv_disp_drv_init(&dispDrv);
-    dispDrv.hor_res = board::WIDTH;
-    dispDrv.ver_res = board::HEIGHT;
+    applyRotation(orientation.current());  // portrait until the board is tilted
     dispDrv.flush_cb = flush;
     dispDrv.draw_buf = &drawBuf;
     lv_disp_drv_register(&dispDrv);
@@ -80,7 +90,6 @@ void loop() {
     }
 
     // Turn the picture with the board (all four ways), every 100 ms.
-    static core::Orientation orientation;
     static uint32_t lastImu = 0;
     if (now - lastImu >= 100) {
         lastImu = now;
@@ -89,11 +98,7 @@ void loop() {
             const int before = orientation.current();
             const int after = orientation.update(ax, ay, az, now);
             if (after != before) {
-                board::gfx().setRotation(after);
-                touch::setRotation(after);
-                const bool portrait = after % 2 == 0;
-                dispDrv.hor_res = portrait ? board::HEIGHT : board::WIDTH;
-                dispDrv.ver_res = portrait ? board::WIDTH : board::HEIGHT;
+                applyRotation(after);
                 lv_disp_drv_update(lv_disp_get_default(), &dispDrv);
                 ui::relayout();
             }

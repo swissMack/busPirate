@@ -6,7 +6,7 @@
 // ay: gravity along its long side (+: portrait). The screen turns when one
 // axis is past 0.5 g, clearly stronger than the other (by 0.2 g), the same
 // way for 1 s without a break. Lying flat (|az| > 0.85 g) keeps the last
-// rotation. Axes and signs are fixed in hw/Imu.
+// rotation. It starts in portrait. Axes and signs are fixed in hw/Imu.
 
 #include <cstdint>
 
@@ -20,9 +20,9 @@ public:
     Rot current() const { return rot; }
 
 private:
-    Rot rot = Landscape;
+    Rot rot = Portrait;  // starts upright (owner, 2026-12-25)
     bool pending = false;
-    Rot candidate = Landscape;
+    Rot candidate = Portrait;
     uint32_t since = 0;
 };
 

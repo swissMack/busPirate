@@ -385,10 +385,23 @@ void test_show_overview_from_pick() {
 
 using core::Orientation;
 
-void test_orientation_flips_after_1s() {
+void test_orientation_starts_in_portrait() {
     Orientation o;
-    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(-0.9f, 0, 0.1f, 0));
-    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(-0.9f, 0, 0.1f, 999));
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.current());
+    // flat on the bench or leaning back at an angle: stays portrait
+    for (uint32_t t = 0; t <= 5000; t += 100)
+        TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(0.3f, 0.2f, 0.9f, t));
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(0.3f, 0.4f, 0.6f, 6000));
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(0.3f, 0.4f, 0.6f, 8000));
+    // clearly tilted sideways for 1 s: turns to landscape
+    o.update(0.9f, 0.1f, 0.2f, 9000);
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(0.9f, 0.1f, 0.2f, 10000));
+}
+
+void test_orientation_flips_after_1s() {
+    Orientation o;  // starts in portrait
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(-0.9f, 0, 0.1f, 0));
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(-0.9f, 0, 0.1f, 999));
     TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.update(-0.9f, 0, 0.1f, 1000));
     TEST_ASSERT_EQUAL(Orientation::LandscapeFlipped, o.current());
     o.update(0.9f, 0, 0.1f, 2000);
@@ -399,20 +412,22 @@ void test_orientation_ignores_wobble() {
     Orientation o;
     for (uint32_t t = 0; t <= 5000; t += 50) {
         float ax = ((t / 300) % 2) ? 0.9f : -0.9f;
-        TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(ax, 0, 0.1f, t));
+        TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(ax, 0, 0.1f, t));
     }
 }
 
 void test_orientation_portrait_both_ways() {
     Orientation o;  // ay: gravity along the long side
-    o.update(0.1f, 0.9f, 0.2f, 0);
-    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(0.1f, 0.9f, 0.2f, 999));
-    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(0.1f, 0.9f, 0.2f, 1000));
-    o.update(0.1f, -0.9f, 0.2f, 2000);
-    TEST_ASSERT_EQUAL(Orientation::PortraitFlipped, o.update(0.1f, -0.9f, 0.2f, 3000));
+    o.update(0.9f, 0.1f, 0.2f, 0);
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(0.9f, 0.1f, 0.2f, 1000));  // tilted
+    o.update(0.1f, 0.9f, 0.2f, 1100);
+    TEST_ASSERT_EQUAL(Orientation::Landscape, o.update(0.1f, 0.9f, 0.2f, 2099));
+    TEST_ASSERT_EQUAL(Orientation::Portrait, o.update(0.1f, 0.9f, 0.2f, 2100));
+    o.update(0.1f, -0.9f, 0.2f, 3000);
+    TEST_ASSERT_EQUAL(Orientation::PortraitFlipped, o.update(0.1f, -0.9f, 0.2f, 4000));
     // halfway between (45 degrees): the stronger axis wins only when clear
-    o.update(0.6f, -0.62f, 0.2f, 4000);
-    TEST_ASSERT_EQUAL(Orientation::PortraitFlipped, o.update(0.6f, -0.62f, 0.2f, 6000));
+    o.update(0.6f, -0.62f, 0.2f, 5000);
+    TEST_ASSERT_EQUAL(Orientation::PortraitFlipped, o.update(0.6f, -0.62f, 0.2f, 7000));
 }
 
 void test_orientation_flat_keeps_last() {
@@ -459,6 +474,7 @@ int main(int, char**) {
     RUN_TEST(test_hiz_pending_can_be_left);
     RUN_TEST(test_wired_rows_light_the_guide_pins);
     RUN_TEST(test_wired_board_status);
+    RUN_TEST(test_orientation_starts_in_portrait);
     RUN_TEST(test_orientation_flips_after_1s);
     RUN_TEST(test_orientation_ignores_wobble);
     RUN_TEST(test_orientation_flat_keeps_last);
