@@ -417,6 +417,36 @@ follows the board's mode; HiZ from the screen while idle, during a run of
 I2C scans, and in DIO (a PWM on GPIO 13 stopped and the pin released) each
 stopped the app's next action once; no boot noise on the link.
 
+### Two set-ups, one firmware
+
+A Bit Pirate is deployed either with the OLED or with the touch screen. Both
+get the same fixes and features, so both are built from **one firmware
+branch**, `bitpirate` on the owner's fork of geo-tp's ESP32-Bit-Pirate. It is
+v1.8 plus this repo's patches applied in order: mode-led, dock-pins,
+webui-start, lcd, bridge-raw, oled, touch. The older branches `lcd` and `oled`
+are kept as history only; don't build from them.
+
+| Set-up | Build (`pio run -e …`) | Pins 8 and 9 | Plus |
+|---|---|---|---|
+| OLED, 8 MB DevKit | `s3-devkit` | OLED SDA, SCL | — |
+| OLED, 16 MB DevKit (N16R8) | `s3-devkit-n16-r8` | OLED SDA, SCL | — |
+| Touch | `s3-devkit-touch` | link TX, RX to the screen | the screen's own firmware, `display/` env `waveshare-lcd2` |
+
+A DevKit runs one build: pins 8 and 9 are the OLED's or the screen link's,
+never both. To find a DevKit's size, `esptool.py --port … flash_id` prints
+the flash size.
+
+**Before a change goes to either set-up**, build everything with
+
+```bash
+make firmware          # firmware tests, the three builds, the screen's tests and build
+```
+
+It refuses to run unless the firmware checkout (`FW_DIR`, default
+`~/Documents/GitHub/ESP32-Bit-Pirate-lcd`) is on `bitpirate`, so a fix made
+for one set-up can't quietly miss the other. Then flash each set-up from the
+same commit, checking the chip with `esptool.py --port … read_mac` first.
+
 ## How it differs from a Bus Pirate
 
 | | Bus Pirate v3 / v4 | ESP32 Bit Pirate |
